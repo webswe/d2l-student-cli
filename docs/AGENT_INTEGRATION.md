@@ -89,3 +89,39 @@ at the final name after validation; filesystems without hard-link support fail
 closed. Restricting output to a direct child of the current directory avoids
 a replaceable subdirectory in the path. This does not protect against another
 process replacing the current directory itself.
+
+## Cross-course views
+
+The four cross-course commands ([ACADEMIC_VIEWS](ACADEMIC_VIEWS.md)) have their
+own versioned envelopes. Prefer them over `snapshot` when you need only one
+source:
+
+```text
+d2l grades overview --json --course "BIO 200"
+d2l assignments dashboard --json --sort due --due-date recognized
+d2l announcements overview --json --items-per-course 10
+d2l student overview --json
+```
+
+Python consumers can call `d2l_cli.agent_integration.run_view(kind, ...)` with
+`kind` one of `grades_overview`, `assignments_dashboard`,
+`announcements_overview`, `student_overview`. It builds a fixed argument array
+(course queries are validated; a query beginning with `-` or containing control
+characters is refused), runs the child **without a shell, with stdin closed and
+stderr discarded**, and kills it on timeout or when stdout exceeds
+`max_output_bytes` (default 8 MiB). stdout is decoded as strict UTF-8.
+`decode_view_process(kind, exit_code, stdout)` validates a separately captured
+result.
+
+Validation rules: `schema_version` must be the integer `1`; `kind` must match;
+`partial` must equal whether any course source failed (a success-shaped result
+cannot hide a failure); `provider_totals_verified` must be `false`; exit 1 is
+accepted only when every selected source failed. Failures raise a fixed
+`AgentSnapshotError.code`: `command_failed`, `malformed_json`,
+`unsupported_schema`, `invalid_envelope`, `timeout`, `command_unavailable`, or
+`output_too_large`. A null count means "not read", never zero. See
+`docs/examples/local_student_overview.py` for a user-run example that prints
+counts only.
+
+Timeouts are wall-clock, finite, and must be positive; there are no automatic
+retries. Do not schedule or loop these commands unattended.
