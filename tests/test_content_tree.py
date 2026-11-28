@@ -306,3 +306,21 @@ def test_locked_topic_is_retained_and_external_url_is_inert() -> None:
     )
     listed = parse_toc({"Modules": [raw]}, course_id="25")
     assert len(listed) == 1 and listed[0].file_extension == "pdf"
+
+
+def test_same_title_siblings_remain_distinct_by_identity() -> None:
+    raw = {"Modules": [module(1, "Week 1"), module(2, "Week 1", topics=[topic(3, "Notes")])]}
+    nodes = parse_content_tree(raw, course_id="25").modules
+    assert [n.id for n in nodes] == ["1", "2"]
+    assert [n.title for n in nodes] == ["Week 1", "Week 1"]  # ambiguity is not collapsed
+
+
+def test_same_topic_id_in_two_places_fails_closed() -> None:
+    raw = {
+        "Modules": [
+            module(1, "A", topics=[topic(9, "X")]),
+            module(2, "B", topics=[topic(9, "X")]),
+        ]
+    }
+    with pytest.raises(ProviderEndpointChangedError):
+        parse_content_tree(raw, course_id="25")
