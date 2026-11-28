@@ -30,6 +30,8 @@ First public version.
   (schema v2; offline).
 - Offline test suite on fictional fixtures, strict type checking, reproducible builds, and a
   Windows CI matrix for Python 3.11, 3.12 and 3.13.
+- Root help lists first steps, exit codes and stream conventions; calendar course labels are
+  stripped of terminal control characters in text output.
 - Released under the MIT License.
 
 Known limitations:
