@@ -177,6 +177,7 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l announcements overview [--json] [--items-per-course N]` | Announcements across courses, bounded, in provider order (not newest-first). |
 | `uv run d2l student overview [--json]` | Observed record counts across courses; not provider totals. |
 | `uv run d2l diagnostics --json` | Reports local version, configuration validity, dependencies, and unverified capability status without reading a session. |
+| `uv run d2l agent skill generate --preview` | Previews portable, static agent instructions without writing a file. |
 | `uv run d2l overview --all-courses` | Includes inactive accessible courses; inaccessible courses remain excluded. |
 
 `<id>` is the Brightspace course (org-unit) id shown in the `courses list --json` output (`id`). Placeholders only
