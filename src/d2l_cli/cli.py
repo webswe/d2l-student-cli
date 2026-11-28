@@ -1319,6 +1319,12 @@ def _parse_calendar_date(value: str | None, option: str) -> date | None:
         raise ValueError(f"{option} must be a real calendar date written YYYY-MM-DD") from None
 
 
+def _bounded_terminal_text(value: str, limit: int) -> str:
+    """Terminal-safe single-line text, truncated so one provider field cannot flood output."""
+    text = _terminal_text(value)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 def _calendar_event_line(event: CalendarEvent) -> str:
     label = event.course_code or event.course_id
     if event.all_day:
@@ -1330,7 +1336,10 @@ def _calendar_event_line(event: CalendarEvent) -> str:
         if event.end_utc is not None:
             when = f"{when} to {format_instant(event.end_utc)}"
     flags = " [recurring]" if event.recurring else ""
-    return f"{when}\t{_terminal_text(label)}\t{_terminal_text(event.title)}{flags}"
+    return (
+        f"{when}\t{_bounded_terminal_text(label, 80)}\t"
+        f"{_bounded_terminal_text(event.title, 300)}{flags}"
+    )
 
 
 def _print_calendar(listing: CalendarListing) -> None:
