@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from d2l_cli import agent_integration
 from d2l_cli.agent_integration import AgentSnapshotError, decode_snapshot_process, run_snapshot
 
 
@@ -66,24 +67,23 @@ def test_inconsistent_partial_flag_is_rejected() -> None:
 def test_subprocess_uses_fixed_argument_array_and_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, Any] = {}
 
-    def fake_run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+    def fake_run(args: list[str], timeout: float, max_bytes: int) -> tuple[int, bytes]:
         seen["args"] = args
-        seen["kwargs"] = kwargs
-        return subprocess.CompletedProcess(args, 0, json.dumps(envelope()), "")
+        seen["kwargs"] = {"timeout": timeout, "max_bytes": max_bytes}
+        return 0, json.dumps(envelope()).encode()
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(agent_integration, "_run_bounded", fake_run)
     assert run_snapshot(max_courses=3, timeout_seconds=42)["partial"] is False
     assert seen["args"] == ["d2l", "snapshot", "--json", "--max-courses", "3"]
     assert seen["kwargs"]["timeout"] == 42
-    assert seen["kwargs"]["capture_output"] is True
-    assert "shell" not in seen["kwargs"]
+    assert seen["kwargs"]["max_bytes"] > 0
 
 
 def test_subprocess_timeout_is_sanitized(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*args: Any, **kwargs: Any) -> None:
         raise subprocess.TimeoutExpired(["d2l"], 1, output=b"private grade")
 
-    monkeypatch.setattr(subprocess, "run", fail)
+    monkeypatch.setattr(agent_integration, "_run_bounded", fail)
     with pytest.raises(AgentSnapshotError, match="timeout") as info:
         run_snapshot()
     assert "private grade" not in str(info.value)
@@ -93,7 +93,7 @@ def test_unexpected_subprocess_failure_is_sanitized(monkeypatch: pytest.MonkeyPa
     def fail(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("private grade")
 
-    monkeypatch.setattr(subprocess, "run", fail)
+    monkeypatch.setattr(agent_integration, "_run_bounded", fail)
     with pytest.raises(AgentSnapshotError, match="command_failed") as info:
         run_snapshot()
     assert "private grade" not in str(info.value)
