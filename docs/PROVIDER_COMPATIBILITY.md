@@ -31,7 +31,7 @@ Evidence classes (a passing offline test never upgrades a class):
 | Attachments / module files | none | none | **Not implemented** | Verified route, visibility and file semantics; see [ATTACHMENT_DOWNLOAD_DESIGN](ATTACHMENT_DOWNLOAD_DESIGN.md) |
 | Official final grade, assignment details, grade feedback, unread counts | none | none | **Not implemented** | No verified route or field contract |
 
-Commands `grades overview`, `assignments dashboard`, `announcements overview` and `student overview` exist only on the unmerged `feat/cross-course-academic-views` branch; until it merges, read those rows as proposed.
+The cross-course commands `grades overview`, `assignments dashboard`, `announcements overview` and `student overview` (see docs/ACADEMIC_VIEWS.md) are compositions of the same reads and carry exactly the limits of the rows above.
 
 ## Tenant variation
 

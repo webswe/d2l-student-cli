@@ -43,7 +43,7 @@ the syllabus path; the design below generalizes that path only after evidence.
 * Per-type allowlist, size ceiling and content validation; reject MIME/signature
   mismatch; no active-content execution; no archive extraction.
 * Destination: explicit, user-chosen path with the safeguards listed in
-  the report-export design (docs/REPORT_EXPORT_DESIGN.md, proposed on branch `feat/cli-help-and-output-safety`) (exclusive create, no overwrite,
+  the report-export design (docs/REPORT_EXPORT_DESIGN.md, a design proposal added separately) (exclusive create, no overwrite,
   symlink/junction/reserved-name rejection, same-directory atomic publish,
   cleanup on failure, `0600` where applicable). The stored name is generated
   locally; provider filenames are shown only as sanitized display text.
