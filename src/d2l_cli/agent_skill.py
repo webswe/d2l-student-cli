@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -56,6 +57,20 @@ submit work, alter visibility, or attempt provider write operations.
 """
 
 
+_RESERVED_DEVICE = re.compile(r"(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?")
+_UNSAFE_NAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def _check_portable_name(name: str) -> None:
+    """Refuse names Windows would reinterpret, so the created name is the requested name."""
+    if (
+        _RESERVED_DEVICE.fullmatch(name)
+        or name.endswith((".", " "))
+        or _UNSAFE_NAME_CHARS.search(name)
+    ):
+        raise ValueError("destination name is not portable")
+
+
 def safe_destination(raw: Path, *, cwd: Path) -> Path:
     """Allow one new file directly in the current directory."""
     root = cwd.resolve(strict=True)
@@ -68,6 +83,7 @@ def safe_destination(raw: Path, *, cwd: Path) -> Path:
         raise ValueError("destination must be a file in the current directory")
     # Inspect the lexical final component. Resolving it first would turn a
     # dangling symlink into its missing target and silently permit creation.
+    _check_portable_name(target.name)
     if target.is_symlink() or target.exists():
         raise ValueError("destination already exists")
     return target

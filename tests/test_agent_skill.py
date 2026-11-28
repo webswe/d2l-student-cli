@@ -162,3 +162,18 @@ def test_generated_text_contains_no_student_data_or_credentials() -> None:
     assert "SSO" in SKILL_TEXT
     assert "partial" in SKILL_TEXT
     assert "Brightspace data" in SKILL_TEXT
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["CON", "nul", "COM1.md", "lpt9.txt", "trail.", "space ", "a:stream", "a?b", "a|b", "x\x01y"],
+)
+def test_names_windows_would_reinterpret_are_refused(tmp_path: Path, name: str) -> None:
+    with pytest.raises(ValueError):
+        generate_skill(Path(name), cwd=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("name", ["AGENT.md", "con-sole.md", "my agent.md", "console.md"])
+def test_ordinary_names_remain_allowed(tmp_path: Path, name: str) -> None:
+    assert generate_skill(Path(name), cwd=tmp_path).name == name
