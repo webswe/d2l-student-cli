@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import platform
+import sys
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
@@ -19,12 +20,43 @@ _CAPABILITIES = (
     "read_academic_overview",
     "get_only_client",
 )
+_COMMAND_GROUPS = (
+    "auth",
+    "courses",
+    "assignments",
+    "grades",
+    "announcements",
+    "syllabus",
+    "calendar",
+    "quizzes",
+    "discussions",
+    "content",
+)
 _LIMITATIONS = (
     "session_presence_not_checked",
     "provider_compatibility_not_verified",
     "grade_and_announcement_completeness_unknown",
     "assignment_dates_have_no_verified_timezone",
 )
+
+
+def extended_diagnostics_report() -> dict[str, Any]:
+    """Schema v2: the v1 fields plus local platform facts. Still offline.
+
+    Nothing here imports playwright, launches a browser, or inspects credential
+    storage, sessions, cookies or tokens. ``browser_dependency_present`` reports
+    only that the import is resolvable, not that a browser binary is installed.
+    """
+    from d2l_cli.setup_guide import configuration_source
+
+    report = diagnostics_report()
+    report["schema_version"] = 2
+    report["platform"] = {"system": platform.system(), "machine": platform.machine()}
+    report["configuration_source"] = configuration_source()
+    report["python_supported"] = sys.version_info >= (3, 11)
+    report["browser_dependency_present"] = report["dependencies"]["playwright"]
+    report["command_groups"] = list(_COMMAND_GROUPS)
+    return report
 
 
 def diagnostics_report() -> dict[str, Any]:

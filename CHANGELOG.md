@@ -26,6 +26,8 @@ First public version.
   the existing resolver, versioned JSON envelopes and safe text/Markdown output (see
   [docs/ACADEMIC_VIEWS.md](docs/ACADEMIC_VIEWS.md)). Offline-tested only.
 - `d2l --version`.
+- `d2l setup` (offline first-run guidance; writes nothing) and `d2l diagnostics --extended`
+  (schema v2; offline).
 - Offline test suite on fictional fixtures, strict type checking, reproducible builds, and a
   Windows CI matrix for Python 3.11, 3.12 and 3.13.
 - Released under the MIT License.
