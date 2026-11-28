@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import signal
 import subprocess
 import threading
 from typing import Any
@@ -82,6 +84,7 @@ def _run_bounded(argv: list[str], timeout: float, max_bytes: int) -> tuple[int, 
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         shell=False,
+        start_new_session=os.name != "nt",  # own process group so the tree can be signalled
     )
     chunks: list[bytes] = []
     state = {"total": 0, "exceeded": False}
@@ -96,7 +99,7 @@ def _run_bounded(argv: list[str], timeout: float, max_bytes: int) -> tuple[int, 
             state["total"] += len(data)
             if state["total"] > max_bytes:
                 state["exceeded"] = True
-                process.kill()
+                _kill_tree(process)
                 return
             chunks.append(data)
 
@@ -105,14 +108,56 @@ def _run_bounded(argv: list[str], timeout: float, max_bytes: int) -> tuple[int, 
     try:
         process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
-        process.kill()
+        _kill_tree(process)
         process.wait()
-        reader.join(5)
+        reader.join(_REAP_SECONDS)
         raise
-    reader.join(5)
+    reader.join(_REAP_SECONDS)
+    if reader.is_alive():
+        # The child exited but a descendant still holds the pipe open: never return a
+        # possibly truncated result as success.
+        _kill_tree(process)
+        raise subprocess.TimeoutExpired(argv, timeout)
     if state["exceeded"]:
         raise AgentSnapshotError("output_too_large")
     return process.returncode, b"".join(chunks)
+
+
+_REAP_SECONDS = 2.0
+
+
+def _kill_tree(process: subprocess.Popen[bytes]) -> None:
+    """Best-effort termination of the child and its descendants.
+
+    Windows: ``taskkill /T /F`` walks descendants that are still linked to the child. POSIX:
+    the child leads its own session, so its process group is signalled. This is *not* a
+    sandbox: a descendant that already detached from the tree, or one that has been
+    re-parented, is not guaranteed to be terminated.
+    """
+    if os.name == "nt":
+        taskkill = os.path.join(
+            os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe"
+        )
+        try:
+            subprocess.run(  # noqa: S603 - fixed arguments, absolute system path
+                [taskkill, "/PID", str(process.pid), "/T", "/F"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)  # type: ignore[attr-defined, unused-ignore]
+        except OSError:
+            pass
+    try:
+        process.kill()
+    except OSError:
+        pass
 
 
 def _invoke(argv: list[str], timeout_seconds: float, max_output_bytes: int) -> tuple[int, str]:

@@ -1,8 +1,10 @@
 """Agent adapter for cross-course views and bounded subprocess handling (fictional data)."""
+# ruff: noqa: S603, S607 - tests deliberately run fixed local helper processes
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from typing import Any
 
@@ -161,3 +163,80 @@ def test_missing_executable_is_sanitized() -> None:
     with pytest.raises(AgentSnapshotError, match="command_unavailable") as info:
         run_view("grades_overview", executable="definitely-not-installed-d2l-xyz")
     assert "definitely" not in str(info.value)
+
+
+# --- descendant processes ----------------------------------------------------------------
+
+
+def _alive(pid: int) -> bool:
+    import os
+    import subprocess
+
+    if os.name == "nt":
+        out = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True
+        ).stdout
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def _spawner(pidfile: str, *, parent_exits: bool) -> list[str]:
+    grandchild = "import os,sys,time;open(sys.argv[1],'w').write(str(os.getpid()));time.sleep(60)"
+    tail = "" if parent_exits else "time.sleep(60)"
+    code = (
+        "import subprocess,sys,time;"
+        f"subprocess.Popen([sys.executable,'-I','-c',{grandchild!r},{pidfile!r}]);"
+        "time.sleep(0.5);" + tail
+    )
+    return child(code)
+
+
+def _read_pid(path: object) -> int:
+    import time
+    from pathlib import Path
+
+    p = Path(str(path))
+    for _ in range(50):
+        if p.exists() and p.read_text():
+            return int(p.read_text())
+        time.sleep(0.1)
+    raise AssertionError("descendant never started")
+
+
+def test_timeout_terminates_descendants_and_returns_promptly(tmp_path: Any) -> None:
+    import subprocess
+    import time
+
+    pidfile = str(tmp_path / "pid")
+    started = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        _run_bounded(_spawner(pidfile, parent_exits=False), 1.5, 1000)
+    assert time.monotonic() - started < 5  # not held open by the descendant
+    pid = _read_pid(pidfile)
+    time.sleep(0.5)
+    assert not _alive(pid)
+
+
+def test_descendant_holding_the_pipe_after_exit_is_a_timeout_not_success(tmp_path: Any) -> None:
+    import subprocess
+    import time
+
+    # Known limit: once the child has exited, a re-parented descendant is no longer reachable
+    # through the process tree, so it may survive. The runner must still never report success
+    # (a possibly truncated result), and this test removes the orphan itself.
+    pidfile = str(tmp_path / "pid")
+    try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            _run_bounded(_spawner(pidfile, parent_exits=True), 10, 1000)
+    finally:
+        pid = _read_pid(pidfile)
+        if _alive(pid):
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
+            else:
+                os.kill(pid, 9)
+        time.sleep(0.3)

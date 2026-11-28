@@ -125,3 +125,12 @@ counts only.
 
 Timeouts are wall-clock, finite, and must be positive; there are no automatic
 retries. Do not schedule or loop these commands unattended.
+
+### Process-tree limits of the runner
+
+On timeout or output overflow the runner terminates the child and, best effort, its
+descendants (`taskkill /T /F` on Windows; the child's own process group elsewhere). It
+is **not a sandbox**: a descendant that has already detached or been re-parented after
+the child exited may survive, although a result is never returned as success in that
+case. The runner uses no job objects. Treat `d2l` as trusted local software, and do not
+run untrusted executables through it.
