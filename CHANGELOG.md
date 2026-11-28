@@ -21,6 +21,8 @@ First public version.
   your own verified attempt summaries (`quizzes list`, `quizzes attempts`), and discussion forums,
   topics and posts (`discussions forums`, `topics`, `posts`), documented in
   [docs/ACTIVITIES.md](docs/ACTIVITIES.md).
+- `d2l setup` (offline first-run guidance; writes nothing) and `d2l diagnostics --extended`
+  (schema v2; offline).
 - `d2l --version`.
 - Offline test suite on fictional fixtures, strict type checking, reproducible builds, and a
   Windows CI matrix for Python 3.11, 3.12 and 3.13.

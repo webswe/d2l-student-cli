@@ -64,7 +64,7 @@ from d2l_cli.content_service import ContentService
 from d2l_cli.course_resolver import AmbiguousCourseError, CourseResolutionError, CourseResolver
 from d2l_cli.course_service import CourseService
 from d2l_cli.credentials import KeyringCredentialStore
-from d2l_cli.diagnostics import diagnostics_report
+from d2l_cli.diagnostics import diagnostics_report, extended_diagnostics_report
 from d2l_cli.discussion_service import DiscussionService
 from d2l_cli.grade_service import GradeService
 from d2l_cli.markdown_report import render_snapshot_markdown
@@ -96,6 +96,7 @@ from d2l_cli.providers.brightspace_grades import BrightspaceGradeProvider
 from d2l_cli.providers.brightspace_quizzes import BrightspaceQuizProvider
 from d2l_cli.quiz_service import QuizService
 from d2l_cli.session_store import SessionStore
+from d2l_cli.setup_guide import setup_text
 from d2l_cli.snapshot_service import SOURCES, Snapshot, SnapshotService
 from d2l_cli.syllabus_service import SyllabusService
 
@@ -162,18 +163,42 @@ _ANNOUNCEMENT_PREVIEW_CHARS = 120
 @app.command("diagnostics")
 def diagnostics(
     json_output: bool = typer.Option(False, "--json", help="Emit local diagnostics as JSON."),
+    extended: bool = typer.Option(
+        False,
+        "--extended",
+        help="Emit schema version 2 with platform, config source and command groups.",
+    ),
 ) -> None:
     """Inspect local capabilities without credentials or provider requests."""
-    report = diagnostics_report()
+    report = extended_diagnostics_report() if extended else diagnostics_report()
     if json_output:
         typer.echo(json.dumps(report))
         return
     typer.echo(f"D2L-CLI {report['application_version']} on Python {report['python_version']}")
     typer.echo(f"Configuration valid: {str(report['configuration_valid']).lower()}")
+    if extended:
+        typer.echo(f"Platform: {report['platform']['system']} {report['platform']['machine']}")
+        typer.echo(f"Configuration source: {report['configuration_source']}")
+        typer.echo(f"Command groups: {', '.join(report['command_groups'])}")
     typer.echo("Session presence: not checked; provider verification: not performed")
     missing = [name for name, available in report["dependencies"].items() if not available]
     if missing:
         typer.echo(f"Missing local dependencies: {', '.join(missing)}")
+
+
+@app.command("setup")
+def setup(
+    base_url: str | None = typer.Option(
+        None, "--base-url", help="Validate this https origin and print how to configure it."
+    ),
+) -> None:
+    """First-run guidance. Offline: no network, no files written, no credentials."""
+    text, ok = setup_text(base_url)
+    if not ok:
+        typer.echo("error: base URL rejected", err=True)
+        typer.echo(text, nl=False)
+        raise typer.Exit(code=2)
+    typer.echo(text, nl=False)
 
 
 def _build_auth_service(config: Config) -> AuthService:
