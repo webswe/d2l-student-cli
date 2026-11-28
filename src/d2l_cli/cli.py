@@ -205,21 +205,6 @@ def diagnostics(
         typer.echo(f"Missing local dependencies: {', '.join(missing)}")
 
 
-@app.command("setup")
-def setup(
-    base_url: str | None = typer.Option(
-        None, "--base-url", help="Validate this https origin and print how to configure it."
-    ),
-) -> None:
-    """First-run guidance. Offline: no network, no files written, no credentials."""
-    text, ok = setup_text(base_url)
-    if not ok:
-        typer.echo("error: base URL rejected", err=True)
-        typer.echo(text, nl=False)
-        raise typer.Exit(code=2)
-    typer.echo(text, nl=False)
-
-
 def _build_auth_service(config: Config) -> AuthService:
     session_store = SessionStore(KeyringCredentialStore(), origin=config.base_url)
     browser_auth = BrowserAuth()
@@ -565,6 +550,21 @@ def _load_cli_config() -> Config:
         return load_config()
     except D2LError as exc:
         _fail(json_output=False, message=str(exc))
+
+
+@app.command("setup")
+def setup(
+    base_url: str | None = typer.Option(
+        None, "--base-url", help="Validate this https origin and print how to configure it."
+    ),
+) -> None:
+    """First-run guidance. Offline: no network, no files written, no credentials."""
+    text, ok = setup_text(base_url)
+    if not ok:
+        typer.echo("error: base URL rejected", err=True)
+        typer.echo(text, nl=False)
+        raise typer.Exit(code=2)
+    typer.echo(text, nl=False)
 
 
 @auth_app.command("login")
