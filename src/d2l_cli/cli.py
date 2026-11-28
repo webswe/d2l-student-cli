@@ -99,9 +99,20 @@ from d2l_cli.session_store import SessionStore
 from d2l_cli.snapshot_service import SOURCES, Snapshot, SnapshotService
 from d2l_cli.syllabus_service import SyllabusService
 
+_ROOT_EPILOG = (
+    "Getting started: d2l setup | d2l diagnostics | d2l auth login | d2l courses list\n\n"
+    "Examples: d2l overview | d2l snapshot --format markdown | "
+    "d2l assignments list --course <id> --json\n\n"
+    "Exit codes: 0 success (a partial result also exits 0 with a stderr warning), "
+    "1 error, 2 invalid usage. With --json, stdout carries only JSON; warnings and "
+    "errors go to stderr. Counts are observed records, not verified provider totals; "
+    "grades are never calculated."
+)
+
 app = typer.Typer(
     name="d2l",
     help="Personal, GET-only CLI for your own Brightspace/D2L account.",
+    epilog=_ROOT_EPILOG,
     no_args_is_help=True,
 )
 
@@ -1300,7 +1311,7 @@ def _calendar_event_line(event: CalendarEvent) -> str:
         if event.end_utc is not None:
             when = f"{when} to {format_instant(event.end_utc)}"
     flags = " [recurring]" if event.recurring else ""
-    return f"{when}\t{label}\t{_terminal_text(event.title)}{flags}"
+    return f"{when}\t{_terminal_text(label)}\t{_terminal_text(event.title)}{flags}"
 
 
 def _print_calendar(listing: CalendarListing) -> None:
