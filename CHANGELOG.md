@@ -12,6 +12,8 @@ All notable user-visible changes are recorded here. The project follows the vers
   snapshots ([docs/SNAPSHOT_COMPARE.md](docs/SNAPSHOT_COMPARE.md)).
 - `--output PATH` for `snapshot` and the cross-course views: exclusive creation of a new local
   report file ([docs/REPORT_EXPORT.md](docs/REPORT_EXPORT.md)).
+- `d2l content search`: local title search and type filter over the single course content tree read
+  ([docs/CONTENT_SEARCH.md](docs/CONTENT_SEARCH.md)).
 
 ## 0.1.0 (release date pending)
 

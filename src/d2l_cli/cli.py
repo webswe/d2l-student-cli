@@ -76,6 +76,14 @@ from d2l_cli.calendar_service import (
 from d2l_cli.client.errors import D2LError, SSOLoginFailedError
 from d2l_cli.client.http import D2LHttpClient
 from d2l_cli.config import Config, load_config
+from d2l_cli.content_search import (
+    DEFAULT_SEARCH_LIMIT,
+    MAX_SEARCH_LIMIT,
+    SEARCH_KINDS,
+    content_search_json,
+    render_content_search_text,
+    search_content,
+)
 from d2l_cli.content_service import ContentService
 from d2l_cli.course_resolver import (
     AmbiguousCourseError,
@@ -115,6 +123,7 @@ from d2l_cli.providers.brightspace_courses import BrightspaceCourseProvider
 from d2l_cli.providers.brightspace_discussions import BrightspaceDiscussionProvider
 from d2l_cli.providers.brightspace_grades import BrightspaceGradeProvider
 from d2l_cli.providers.brightspace_quizzes import BrightspaceQuizProvider
+from d2l_cli.providers.valence_common import is_numeric_id
 from d2l_cli.quiz_service import QuizService
 from d2l_cli.report_export import ExportError, encode_report, publish_report, validate_destination
 from d2l_cli.session_store import SessionStore
@@ -2034,6 +2043,55 @@ def content_tree(
             show(child, depth + 1)
     for node in tree.modules:
         show(node, 0)
+    typer.echo("warning: content completeness is unknown", err=True)
+
+
+@content_app.command("search")
+def content_search_command(
+    course_id: str = typer.Option(..., "--course", help="Numeric Brightspace course id."),
+    query: Annotated[
+        str | None,
+        typer.Option("--query", help="Case-insensitive title text to find (local, max 100 chars)."),
+    ] = None,
+    kind: Annotated[
+        list[str] | None,
+        typer.Option("--type", help="module, file or other (repeatable)."),
+    ] = None,
+    limit: int = typer.Option(
+        DEFAULT_SEARCH_LIMIT, "--limit", help=f"Maximum results shown (1-{MAX_SEARCH_LIMIT})."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+) -> None:
+    """Search titles in one already-readable course content tree (no downloads, no crawling).
+
+    Reads the course table of contents once, exactly like 'content tree', then filters it locally.
+    """
+    if not is_numeric_id(course_id):
+        _usage_error("--course must be a numeric Brightspace id")
+    if not 1 <= limit <= MAX_SEARCH_LIMIT:
+        _usage_error(f"--limit must be between 1 and {MAX_SEARCH_LIMIT}")
+    kinds = tuple(kind or ())
+    if len(set(kinds)) != len(kinds) or any(k not in SEARCH_KINDS for k in kinds):
+        _usage_error("--type must be module, file or other (each at most once)")
+    folded: str | None = None
+    if query is not None:
+        try:
+            folded = validate_search_text(query)
+        except ValueError:
+            _usage_error("--query must be 1-100 printable characters")
+    if folded is None and not kinds:
+        _usage_error("give --query and/or --type; use 'content tree' to list everything")
+    config = _load_cli_config()
+    try:
+        headers = _build_auth_service(config).header_provider()
+        tree = _build_content_service(config, headers).tree(course_id)
+    except (D2LError, ValueError) as exc:
+        _fail(json_output=json_output, message=str(exc))
+    result = search_content(tree, query=folded, kinds=kinds, limit=limit)
+    if json_output:
+        typer.echo(json.dumps(content_search_json(result)))
+    else:
+        typer.echo(render_content_search_text(result), nl=False)
     typer.echo("warning: content completeness is unknown", err=True)
 
 
