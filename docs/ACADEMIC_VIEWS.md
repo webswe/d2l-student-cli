@@ -50,6 +50,36 @@ A failed read is never rendered as an empty list: it has `source.status:
 rows has `status: "success"` and count `0`; even then, provider totals are
 unverified.
 
+## Local filters and limits
+
+These options narrow what is *displayed* from the records the single snapshot read
+already returned. They add no provider request, never change `partial` or any
+source completeness, and never change the observed counts. They are validated
+before credentials or the network are touched (exit 2).
+
+| Option | Commands | Meaning |
+| --- | --- | --- |
+| `--search TEXT` | grades, assignments, announcements | Case-insensitive, Unicode-compatibility-folded substring (1-100 printable characters). Grades match the label, assignments the name, announcements the title or full body. |
+| `--source-status any\|success\|failed` | grades, assignments, announcements | Show only courses whose source read has that status. A failed course is hidden only on request, and `partial` stays true. |
+| `--items-per-course N` | grades (1-100), announcements | Rows shown per course, applied after `--search`. |
+| `--limit N` | assignments dashboard (1-500) | Assignments shown overall, applied after search, `--due-date` and `--sort`. |
+| `--sort name` | assignments dashboard | Case-folded name order; duplicates keep course-id then provider position. |
+
+With none of the new options the JSON is exactly the earlier v1 shape. When any
+filter or limit is used, these **optional, additive** keys appear (consumers must
+ignore unknown keys): top-level `filters` (`search_applied`, `source_status`,
+`courses_hidden_by_source_status`, `counts_note`, plus `items_per_course_limit` for
+grades and `matched_item_count` / `limit` for assignments), per-course
+`matched_grade_item_count` / `matched_announcement_count` (null when the source
+failed), and `omitted_by_item_limit`. `index` stays the **unfiltered** provider
+position, so a filtered row can still be located; the search text itself is never
+echoed in the output. `observed_*` counts remain the unfiltered totals, so
+"5 shown of 30 observed" is always distinguishable from "the source had 5". A
+`--search` with no match reports `0 of N`, which is different from a failed read.
+
+Each view also accepts `--output PATH` to write a new local file instead of
+printing; see [REPORT_EXPORT.md](REPORT_EXPORT.md).
+
 ## Common envelope fields
 
 | Field | Meaning |

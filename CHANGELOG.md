@@ -3,6 +3,16 @@
 All notable user-visible changes are recorded here. The project follows the version policy in
 [docs/RELEASING.md](docs/RELEASING.md). No version has been published yet.
 
+## Unreleased
+
+- Local display filters for the cross-course views: `--search`, `--source-status`,
+  `--items-per-course`, `assignments dashboard --limit` and `--sort name`. They never change
+  completeness, partial status or observed counts, and unfiltered JSON is unchanged.
+- `d2l snapshot compare OLD.json NEW.json`: offline, evidence-based comparison of two saved
+  snapshots ([docs/SNAPSHOT_COMPARE.md](docs/SNAPSHOT_COMPARE.md)).
+- `--output PATH` for `snapshot` and the cross-course views: exclusive creation of a new local
+  report file ([docs/REPORT_EXPORT.md](docs/REPORT_EXPORT.md)).
+
 ## 0.1.0 (release date pending)
 
 First public version.
