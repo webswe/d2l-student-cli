@@ -52,7 +52,6 @@ from d2l_cli.academic_views import (
     render_view_markdown,
     render_view_text,
     student_overview_json,
-    validate_search_text,
     view_is_partial,
     view_is_total_failure,
 )
@@ -128,6 +127,7 @@ from d2l_cli.snapshot_compare import (
 )
 from d2l_cli.snapshot_service import SOURCES, Snapshot, SnapshotService
 from d2l_cli.syllabus_service import SyllabusService
+from d2l_cli.text_search import validate_search_text
 
 _ROOT_EPILOG = (
     "Getting started: d2l setup | d2l diagnostics | d2l auth login | d2l courses list\n\n"

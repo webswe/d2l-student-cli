@@ -14,13 +14,12 @@ from d2l_cli.academic_views import (
     announcements_overview_json,
     assignments_dashboard_json,
     grades_overview_json,
-    normalize_search_text,
     render_view_markdown,
     render_view_text,
-    validate_search_text,
 )
 from d2l_cli.models.announcement import Announcement
 from d2l_cli.models.assignment import Assignment
+from d2l_cli.text_search import normalize_search_text, validate_search_text
 
 
 @pytest.fixture
@@ -271,3 +270,11 @@ def test_direct_api_bounds() -> None:
         assignments_dashboard_json(snap, limit=501)
     with pytest.raises(ValueError):
         announcements_overview_json(snap, items_per_course=0)
+
+
+def test_text_matches_contract() -> None:
+    from d2l_cli.text_search import text_matches
+
+    assert text_matches(None, "anything") and text_matches(None)
+    assert text_matches("quiz", None, "Final QUIZ") and not text_matches("quiz", None, "Essay")
+    assert not text_matches("quiz")  # a query with no candidate text matches nothing

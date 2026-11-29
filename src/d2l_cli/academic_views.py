@@ -16,7 +16,6 @@ Principles shared by every view:
 
 from __future__ import annotations
 
-import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -26,6 +25,7 @@ from d2l_cli.announcement_sanitizer import sanitize_plain_text
 from d2l_cli.markdown_report import inert_markdown_text, omit_urls
 from d2l_cli.models.course import Course
 from d2l_cli.snapshot_service import Snapshot, SnapshotCourse, SourceResult
+from d2l_cli.text_search import normalize_search_text, text_matches
 
 SCHEMA_VERSION = 1
 FIELD_LIMIT = 200
@@ -36,7 +36,6 @@ DEFAULT_ITEMS_PER_COURSE = 25
 DueFilter = Literal["any", "recognized", "unrecognized"]
 SortMode = Literal["provider", "due", "name"]
 SourceStatusFilter = Literal["any", "success", "failed"]
-SEARCH_TEXT_LIMIT = 100
 MAX_DASHBOARD_LIMIT = 500
 
 
@@ -57,28 +56,8 @@ class ViewFilters:
         return self.search is not None or self.source_status != "any"
 
 
-def normalize_search_text(value: str) -> str:
-    """Case-insensitive, Unicode-compatibility-folded form used for matching."""
-    flat = sanitize_plain_text(value, preserve_lines=False)
-    return unicodedata.normalize("NFKC", flat).casefold()
-
-
-def validate_search_text(value: str) -> str:
-    """Return the normalized query, or raise ``ValueError`` (never echoing it)."""
-    if len(value) > SEARCH_TEXT_LIMIT or any(
-        unicodedata.category(ch) in {"Cc", "Cf", "Cs"} for ch in value
-    ):
-        raise ValueError("invalid search text")
-    folded = normalize_search_text(value)
-    if not folded:
-        raise ValueError("invalid search text")
-    return folded
-
-
 def _matches(query: str | None, *texts: str | None) -> bool:
-    if query is None:
-        return True
-    return any(t is not None and query in normalize_search_text(t) for t in texts)
+    return text_matches(query, *texts)
 
 
 def _shown_course(entry: SnapshotCourse, source: str, filters: ViewFilters | None) -> bool:
