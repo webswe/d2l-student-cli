@@ -157,13 +157,9 @@ app = typer.Typer(
 
 def _version_callback(value: bool) -> None:
     if value:
-        from importlib.metadata import PackageNotFoundError, version
+        from d2l_cli.app_version import installed_version
 
-        try:
-            installed = version("d2l-cli")
-        except PackageNotFoundError:
-            installed = "unknown"
-        typer.echo(f"d2l-cli {installed}")
+        typer.echo(f"d2l-cli {installed_version()}")
         raise typer.Exit(code=0)
 
 

@@ -12,6 +12,14 @@ All notable user-visible changes are recorded here. The project follows the vers
   snapshots ([docs/SNAPSHOT_COMPARE.md](docs/SNAPSHOT_COMPARE.md)).
 - `--output PATH` for `snapshot` and the cross-course views: exclusive creation of a new local
   report file ([docs/REPORT_EXPORT.md](docs/REPORT_EXPORT.md)).
+- `d2l --version` and `diagnostics` no longer depend on the distribution's name, so a future
+  rename cannot silently turn the reported version into `unknown`.
+- Release verification: `scripts/verify_dist.py` rejects a concrete local user path or a personal
+  email address in any shipped file and honors `module-name`; CI confirms the build is
+  reproducible.
+- README: warns that `pip install d2l-cli` installs an unrelated project, explains partial
+  results, and indexes the existing documentation. New reviews: [security audit](docs/SECURITY_AUDIT.md),
+  [dependency review](docs/DEPENDENCY_REVIEW.md), [distribution naming plan](docs/DISTRIBUTION_NAMING.md).
 - `d2l content search`: local title search and type filter over the single course content tree read
   ([docs/CONTENT_SEARCH.md](docs/CONTENT_SEARCH.md)).
 
