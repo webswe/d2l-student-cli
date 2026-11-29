@@ -33,6 +33,10 @@ Supported environments and limits are listed in the table above and in the secti
 **Names.** The GitHub repository is `d2l-student-cli`. The Python distribution (as shown by
 `pip`/`uv`) is `d2l-cli`, the import package is `d2l_cli`, and the command is `d2l`.
 
+> **Do not run `pip install d2l-cli`.** This project is not on PyPI, and that name on PyPI belongs
+> to a different, unrelated project (which also installs a `d2l` command). Install only from this
+> repository as described below. See [docs/DISTRIBUTION_NAMING.md](docs/DISTRIBUTION_NAMING.md).
+
 ## Prerequisites
 
 - Windows 10 or 11 with Windows Credential Manager available.
@@ -461,6 +465,13 @@ Brightspace. Assignment completeness is bounded only by the observed page-size
 evidence; Grades and Announcements have no verified total or end marker and
 therefore report `unknown`. `unknown` does not assert that truncation occurred.
 
+A **partial** result (for example `snapshot` or an `overview` command printing a warning) means at
+least one course/source read failed. Failed sources are reported as failed, never as empty, the
+rest of the data is still returned, and counts are *observed records*, not verified totals. With
+`--json`, stdout stays one JSON object and the warning goes to stderr; check the `partial` field and
+each source's `status`. See [docs/SNAPSHOT.md](docs/SNAPSHOT.md) and
+[docs/ACADEMIC_VIEWS.md](docs/ACADEMIC_VIEWS.md).
+
 The CLI does not infer local timezones, overdue or missing-work states,
 academic performance, grade calculations, Announcement recency, or read state.
 Text warnings go to stderr; supported JSON metadata is documented with each
@@ -481,7 +492,12 @@ source with `uv`; no package-index publication is required or implied.
 [Development](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) ·
 [Releasing](docs/RELEASING.md) · [Changelog](CHANGELOG.md) · [Support](SUPPORT.md) ·
 [Troubleshooting](docs/TROUBLESHOOTING.md) · [Provider notes](docs/PROVIDER_NOTES.md) ·
-[Syllabus discovery](docs/SYLLABUS_DISCOVERY.md)
+[Syllabus discovery](docs/SYLLABUS_DISCOVERY.md) · [Academic views](docs/ACADEMIC_VIEWS.md) ·
+[Snapshot](docs/SNAPSHOT.md) · [Diagnostics](docs/DIAGNOSTICS.md) ·
+[Agent integration](docs/AGENT_INTEGRATION.md) · [Calendar, quizzes, discussions](docs/ACTIVITIES.md) ·
+[Provider compatibility](docs/PROVIDER_COMPATIBILITY.md) · [Release readiness](docs/RELEASE_READINESS.md) ·
+[Security audit](docs/SECURITY_AUDIT.md) · [Dependency review](docs/DEPENDENCY_REVIEW.md) ·
+[Distribution naming](docs/DISTRIBUTION_NAMING.md)
 
 ## License
 

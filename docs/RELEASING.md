@@ -24,6 +24,15 @@ the final release commit, created only after the commit that dates the changelog
 A published tag is never moved. For later cycles, set pre-release package metadata before
 creating distributable RC artifacts.
 
+## Distribution checks and naming
+
+CI builds the wheel and sdist, runs `scripts/verify_dist.py` (forbidden files, console script,
+metadata, license, and no concrete local user path or personal email address in any shipped text
+file), and builds a second time to confirm both artifacts are byte-identical. Run the same
+`uv build` twice locally and compare checksums before an owner-approved release. The index name
+`d2l-cli` belongs to an unrelated project; see [DISTRIBUTION_NAMING.md](DISTRIBUTION_NAMING.md)
+before any publication. Nothing in this repository publishes automatically.
+
 ## Offline acceptance checklist
 
 Run from a clean checkout with Python 3.11 and the locked environment:

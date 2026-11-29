@@ -5,9 +5,9 @@ from __future__ import annotations
 import importlib.util
 import platform
 import sys
-from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
+from d2l_cli.app_version import installed_version
 from d2l_cli.client.errors import D2LError
 from d2l_cli.config import load_config
 
@@ -61,10 +61,7 @@ def extended_diagnostics_report() -> dict[str, Any]:
 
 def diagnostics_report() -> dict[str, Any]:
     """Return a stable report from package metadata, imports, and non-secret config."""
-    try:
-        app_version = version("d2l-cli")
-    except PackageNotFoundError:
-        app_version = "unknown"
+    app_version = installed_version()
 
     try:
         load_config()  # Only validates D2L_CLI_BASE_URL; no credential access.

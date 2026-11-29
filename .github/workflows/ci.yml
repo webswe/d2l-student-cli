@@ -70,6 +70,16 @@ jobs:
         run: uv build --out-dir dist-ci
       - name: Inspect distribution contents and metadata
         run: uv run --no-project python scripts/verify_dist.py dist-ci
+      - name: Confirm the build is reproducible
+        shell: pwsh
+        run: |
+          uv build --out-dir dist-ci-repeat
+          foreach ($artifact in Get-ChildItem dist-ci -File) {
+            $first = (Get-FileHash $artifact.FullName -Algorithm SHA256).Hash
+            $second = (Get-FileHash (Join-Path dist-ci-repeat $artifact.Name) -Algorithm SHA256).Hash
+            if ($first -ne $second) { throw "build is not reproducible: $($artifact.Name)" }
+          }
+          $global:LASTEXITCODE = 0
       - name: Install the wheel into an isolated environment and run the entry point
         shell: pwsh
         run: |
