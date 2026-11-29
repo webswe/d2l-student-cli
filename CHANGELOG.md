@@ -3,6 +3,16 @@
 All notable user-visible changes are recorded here. The project follows the version policy in
 [docs/RELEASING.md](docs/RELEASING.md). No version has been published yet.
 
+## Unreleased
+
+- `content tree` text output is now an indented outline with `[file|module|other: <type>]`
+  labels, `(empty module)` markers and explicit `--max-depth` / `--max-lines` bounds; its JSON is
+  unchanged. Malformed `--course` / `--topic` ids now fail with exit 2 before any credential access.
+- `syllabus find` prints plain-language status notes on stderr; advisory syllabus file names no
+  longer use Windows reserved device names.
+- Internal, unwired attachment-safety helpers (no download capability): see
+  [docs/ATTACHMENT_DOWNLOAD_DESIGN.md](docs/ATTACHMENT_DOWNLOAD_DESIGN.md).
+
 ## 0.1.0 (release date pending)
 
 First public version.
