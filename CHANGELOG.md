@@ -3,6 +3,17 @@
 All notable user-visible changes are recorded here. The project follows the version policy in
 [docs/RELEASING.md](docs/RELEASING.md). No version has been published yet.
 
+## Unreleased
+
+- `d2l --version` and `diagnostics` no longer depend on the distribution's name, so a future
+  rename cannot silently turn the reported version into `unknown`.
+- Release verification: `scripts/verify_dist.py` rejects a concrete local user path or a personal
+  email address in any shipped file and honors `module-name`; CI confirms the build is
+  reproducible.
+- README: warns that `pip install d2l-cli` installs an unrelated project, explains partial
+  results, and indexes the existing documentation. New reviews: [security audit](docs/SECURITY_AUDIT.md),
+  [dependency review](docs/DEPENDENCY_REVIEW.md), [distribution naming plan](docs/DISTRIBUTION_NAMING.md).
+
 ## 0.1.0 (release date pending)
 
 First public version.

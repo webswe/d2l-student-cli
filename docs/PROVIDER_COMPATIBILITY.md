@@ -33,6 +33,10 @@ Evidence classes (a passing offline test never upgrades a class):
 
 The cross-course commands `grades overview`, `assignments dashboard`, `announcements overview` and `student overview` (see docs/ACADEMIC_VIEWS.md) are compositions of the same reads and carry exactly the limits of the rows above.
 
+Synthetic fuzzing, completeness-principle and performance guards for these features are
+summarized in [RELIABILITY.md](RELIABILITY.md); they are offline evidence only and do not
+change any evidence class above.
+
 ## Tenant variation
 
 Brightspace versions, enabled tools, theming and permission policies differ by
