@@ -4,8 +4,9 @@ What the Brightspace providers assume, and why they fail closed. This is a summa
 contributors; it is not a description of D2L's documented or supported interfaces. Brightspace
 deployments differ by institution and version, and everything here may change without notice.
 
-Section labels quoted in source comments (for example "Phase 2A") are historical labels from the
-original research notes, which are not part of this repository. Rely on the code and its tests.
+Section labels and references quoted in source comments (for example "Phase 2A" or "the Phase 1
+report") are historical labels from the original research notes, which are not part of this
+repository. Rely on the code and its tests.
 
 ## Principles
 
@@ -27,9 +28,16 @@ original research notes, which are not part of this repository. Rely on the code
 | Assignments | `/d2l/lms/dropbox/user/folders_list.d2l` | server-rendered HTML |
 | Grades | `/d2l/lms/grades/my_grades/main.d2l` (and the grades index redirect) | server-rendered HTML |
 | Announcements | `/d2l/lms/news/main.d2l`, with `/d2l/le/news/<course>/<item>/view` detail links | server-rendered HTML |
-| Syllabus | `/d2l/api/versions/`, then `/d2l/api/le/<version>/<course>/content/toc` and the topic file route | JSON, then file bytes |
+| Syllabus | `/d2l/api/versions/`, then `/d2l/api/le/<tocVersion>/<course>/content/toc`; explicit fetch may use a separate `<fileVersion>` for the topic file route | JSON, then bounded file bytes only on fetch |
+| Content hierarchy | Same versions and course `content/toc` GET as syllabus discovery | JSON only; browser-session compatibility unverified |
 
 ## Known limits
+
+- TOC reads and explicit syllabus file retrieval each select the newest advertised LE 1.82-1.120,
+  with a separate 1.30-1.75 legacy fallback per route. Neither selection proves authenticated
+  tenant acceptance. See the [M2 file decision](M2_MODERN_FILE_COMPATIBILITY_DECISION.md).
+- A structurally valid TOC can omit content because of provider-side visibility rules. Its
+  completeness is `unknown`; an empty response is not proof that no content exists.
 
 - The assignments page size control is POST-backed and no GET pagination was found, so a course
   that exceeds one page may be incomplete. The CLI reports completeness evidence and never

@@ -1,5 +1,5 @@
 [project]
-name = "d2l-cli"
+name = "d2l-student-cli"
 version = "0.1.0"
 description = "Read-only command-line client for a student's own Brightspace/D2L account."
 readme = "README.md"
@@ -39,6 +39,11 @@ Security = "https://github.com/webswe/d2l-student-cli/blob/main/SECURITY.md"
 
 [project.scripts]
 d2l = "d2l_cli:main"
+d2l-student = "d2l_cli:main"
+
+[tool.uv.build-backend]
+# The distribution is d2l-student-cli; the import package stays d2l_cli.
+module-name = "d2l_cli"
 
 [build-system]
 requires = ["uv_build>=0.11.32,<0.12.0"]

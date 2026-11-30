@@ -39,6 +39,7 @@ from d2l_cli.client.errors import (
     NotAuthenticatedError,
     PermissionDeniedError,
     RateLimitedError,
+    RequestBudgetExceededError,
     TLSVerificationError,
     UnexpectedProviderError,
     UnsafeRequestTargetError,
@@ -184,7 +185,15 @@ class D2LHttpClient:
         *,
         auth_header_provider: AuthHeaderProvider | None = None,
         timeout_seconds: float = 15.0,
+        max_requests: int | None = None,
     ) -> None:
+        if max_requests is not None and (
+            type(max_requests) is not int or not 1 <= max_requests <= 100
+        ):
+            raise ValueError("max_requests must be an integer from 1 to 100")
+        # Optional hard ceiling on requests actually sent by this client instance (default: none).
+        self._max_requests = max_requests
+        self._requests_made = 0
         self._auth_header_provider = auth_header_provider
         base = _parse_base_url(base_url)  # raises InvalidBaseURLError
         self._origin = _origin_of(base)
@@ -203,6 +212,16 @@ class D2LHttpClient:
             # is pinned explicitly since this behavior is security-relevant.
             follow_redirects=False,
         )
+
+    @property
+    def request_budget(self) -> int | None:
+        """The enforced ceiling on requests sent, or ``None`` when unlimited."""
+        return self._max_requests
+
+    @property
+    def request_count(self) -> int:
+        """Requests actually sent by this instance (a refused request is not counted)."""
+        return self._requests_made
 
     def get(self, path: str, *, params: Mapping[str, str] | None = None) -> D2LResponse:
         """Issue a GET request and return a normalized JSON response.
@@ -287,6 +306,8 @@ class D2LHttpClient:
             raise ValueError("max_bytes must be positive and within the client ceiling")
         response = self._send_get(path, params, max_bytes=max_bytes)
         self._check_status(response)
+        if response.status_code != 200:
+            raise UnexpectedProviderError("provider returned unexpected document status")
         declared = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if declared not in allowed_media_types:
             raise MalformedResponseError("provider response media type was not an allowed type")
@@ -376,6 +397,11 @@ class D2LHttpClient:
             redact_headers(headers),
         )
 
+        if self._max_requests is not None and self._requests_made >= self._max_requests:
+            # Checked immediately before dispatch, so nothing is sent once the budget is spent.
+            raise RequestBudgetExceededError("request budget reached; no request was sent")
+        self._requests_made += 1
+
         try:
             response = self._client.send(request, stream=True)
             try:
@@ -388,10 +414,7 @@ class D2LHttpClient:
                     if (
                         normalized_length.isascii()
                         and normalized_length.isdecimal()
-                        and (
-                            len(normalized_length) > 20
-                            or int(normalized_length) > limit
-                        )
+                        and (len(normalized_length) > 20 or int(normalized_length) > limit)
                     ):
                         raise MalformedResponseError(_RESPONSE_TOO_LARGE_MESSAGE)
 
@@ -400,6 +423,19 @@ class D2LHttpClient:
                     if len(chunk) > limit - len(content):
                         raise MalformedResponseError(_RESPONSE_TOO_LARGE_MESSAGE)
                     content.extend(chunk)
+
+                if max_bytes is not None and 200 <= response.status_code < 300:
+                    # A missing length is safe because streaming is bounded. An advertised
+                    # binary length must agree with the bytes accepted for the document.
+                    if content_length is not None:
+                        normalized_length = content_length.strip()
+                        if (
+                            not normalized_length.isascii()
+                            or not normalized_length.isdecimal()
+                            or len(normalized_length) > 20
+                            or int(normalized_length) != len(content)
+                        ):
+                            raise MalformedResponseError("provider document length was invalid")
 
                 # The request requires identity encoding, so the bounded bytes
                 # are the bytes parsers receive. Remove length/encoding headers

@@ -1,10 +1,19 @@
-# d2l-cli
+# d2l-student-cli
 
 A personal, GET-only command-line tool for **your own** Brightspace/D2L
 student account, currently built and tested against Kennesaw State
 University's Brightspace. Unofficial: not affiliated with or endorsed by D2L
 Corporation or any university. Not a general-purpose Brightspace client —
 scoped narrowly to what one student needs to read their own data.
+
+> **Public beta (source preview).** This repository is a beta of the standalone command-line tool.
+> Stable v0.1.0 has not been released or tagged, and there is no PyPI package or installer: install
+> from source as described below. Windows is the only validated operating system, and Kennesaw State
+> University is the only institution validated against a live deployment; other institutions are not
+> guaranteed to work. Syllabus retrieval (PDF, Word `.docx`, plain text) is covered by offline tests only
+> and has not been independently confirmed against a live institution. Every Brightspace operation is
+> read-only, and you complete SSO and MFA yourself. Report bugs through GitHub Issues, and never post
+> credentials, cookies, session data or personal academic data in an issue.
 
 ## Who it is for and what is supported
 
@@ -21,8 +30,15 @@ tools. It cannot change anything in Brightspace.
 
 Supported environments and limits are listed in the table above and in the sections below.
 
-**Names.** The GitHub repository is `d2l-student-cli`. The Python distribution (as shown by
-`pip`/`uv`) is `d2l-cli`, the import package is `d2l_cli`, and the command is `d2l`.
+**Names.** The GitHub repository and the Python distribution (as shown by `pip`/`uv`) are both
+`d2l-student-cli`. The import package is `d2l_cli`, and the commands are `d2l` and `d2l-student`
+(an identical alias that cannot clash with another tool's `d2l` command). `d2l --version` prints the
+product name `d2l-cli` followed by the installed version.
+
+> **Do not run `pip install d2l-cli`.** That name on PyPI belongs to a different, unrelated project
+> (which also installs a `d2l` command). This project is **not published on PyPI**; do not assume
+> `pip install d2l-student-cli` works until a release is announced here. Install only from this
+> repository as described below. See [docs/DISTRIBUTION_NAMING.md](docs/DISTRIBUTION_NAMING.md).
 
 ## Prerequisites
 
@@ -84,7 +100,10 @@ uv run d2l auth login
 1. An isolated Chromium window opens on your institution's Brightspace site.
 2. You complete your institution's normal SSO and MFA in that window. How long this takes depends
    on your institution; the CLI waits for you (up to 10 minutes).
-3. When Brightspace loads, the CLI stores the session (see below) and closes the browser context.
+3. When the browser returns to your Brightspace site (and is no longer on its login page), the CLI
+   closes the browser context and checks the captured session with one read-only request. Only if
+   Brightspace accepts it is the session stored (see below). If the check fails, nothing is saved
+   and any session you already had is left unchanged.
 
 Then check the session and read some data:
 
@@ -120,16 +139,19 @@ accepted. A locally present session is not reported as authenticated unless that
 - **Expiry:** an expired session is detected from the provider's login redirect, and the command
   stops with a "log in again" error and a non-zero exit code. Nothing is renewed or deleted
   automatically.
-- **Logout:** there is no `logout` command. To remove the session, delete the Credential Manager
-  entries whose name contains `d2l-student-cli`.
+- **Logout:** there is no `logout` command. To remove the session, delete the Windows Credential
+  Manager entry described under "Update and uninstall" below.
+
 ## What it does today
 
 | Command | What it does |
 |---|---|
-| `uv run d2l auth login` | Opens an isolated browser; you complete your institution's normal SSO/MFA by hand. The resulting session is stored securely. |
+| `uv run d2l auth login` | Opens an isolated browser; you complete your institution's normal SSO/MFA by hand. The session is verified with one read-only request and stored securely only if Brightspace accepts it. |
 | `uv run d2l auth status` | Reports whether the stored session is accepted by Brightspace right now (it makes one real read-only request; local presence alone is not "authenticated"). |
 | `uv run d2l courses list` | Lists your enrolled courses (tab-separated: code, name, semester). |
 | `uv run d2l courses list --json` | Same, as JSON on stdout: `{"courses": [...]}`. |
+| `d2l courses resolve <query> [--json]` | Find one active, accessible course by exact id/code/name, then unambiguous prefix or substring. Ambiguity is an error. |
+| `d2l content tree --course <id> [--json]` | Show visible modules and topics without downloading files. `content toc` is an alias. Completeness is unknown. |
 | `uv run d2l assignments list --course <id>` | Lists a course's assignments (tab-separated: name, status, score, due). |
 | `uv run d2l assignments list --course <id> --json` | Same, as JSON on stdout: `{"assignments": [...]}`. |
 | `uv run d2l assignments list --course <id> --json --include-completeness` | Adds evidence-bounded page-size metadata without changing assignment objects. |
@@ -143,15 +165,38 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l announcements list --course <id> --details` | Shows each complete sanitized plain-text announcement body. |
 | `uv run d2l announcements list --course <id> --json` | Emits the stable `{"announcements": [...]}` JSON object, including each complete sanitized body already present in the listing response. |
 | `uv run d2l syllabus find --course <id> [--json]` | Ranks the course's visible content topics that may be its syllabus (read-only; see docs/SYLLABUS_DISCOVERY.md). |
-| `uv run d2l syllabus fetch --course <id> --topic <topicId> --json` | Downloads one listed PDF or text file (at most 8 MiB) as base64 JSON. |
+| `uv run d2l syllabus fetch --course <id> --topic <topicId> --json` | Downloads one listed PDF, Word `.docx` or plain-text file (at most 8 MiB) as base64 JSON. |
+| `uv run d2l calendar list --course <id> [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--json]` | **Experimental.** Lists your calendar events for one course in a bounded UTC window (default: next 30 days). Recurring events are expanded only where the occurrence route is available; otherwise they are series definitions and the result is marked incomplete. See docs/ACTIVITIES.md. |
+| `uv run d2l calendar upcoming [--days N] [--all-courses] [--json]` | **Experimental.** Lists upcoming events across your active accessible courses; courses that cannot be read are named and the result is marked incomplete. |
+| `uv run d2l quizzes list --course <id> [--json]` | **Experimental.** Lists the quizzes Brightspace shows you for a course: dates, time limit and attempts allowed. Never requests questions or answers. An empty list does not prove a course has no quizzes. |
+| `uv run d2l quizzes attempts --course <id> --quiz <id> [--json]` | **Experimental.** Shows your own attempt summaries only after your identity is verified; the numeric score is never shown. See docs/ACTIVITIES.md. |
+| `uv run d2l discussions forums --course <id> [--json]` | **Experimental.** Lists the discussion forums Brightspace shows you for a course. |
+| `uv run d2l discussions topics --course <id> --forum <id> [--json]` | **Experimental.** Lists a forum's topics. |
+| `uv run d2l discussions posts --course <id> --forum <id> --topic <id> --acknowledge-read-state-risk [--thread <id>] [--json]` | **Experimental; do not recommend for live use yet.** Refuses by default. The per-invocation flag permits bounded retrieval but does not establish whether the provider marks posts read. |
 | `uv run d2l announcements list --course <id> --json --include-completeness` | Adds the evidence-bounded top-level `"completeness": "unknown"` field. |
 | `uv run d2l overview` | Groups retrieved assignment, visible-grade, and announcement counts plus compact assignment and announcement previews by active accessible course. |
 | `uv run d2l overview --details` | Shows all retrieved assignments, exact displayed grade-item details, and complete sanitized announcement bodies. |
 | `uv run d2l overview --json` | Emits the full grouped academic overview as JSON. |
+| `uv run d2l snapshot --json` | Emits a bounded, versioned academic snapshot with per-source statuses. |
+| `uv run d2l snapshot --format markdown` | Renders that same bounded snapshot as a safe Markdown report. |
+| `uv run d2l snapshot --json --output snap.json` | Writes the snapshot to a **new** local file (never overwrites). See docs/REPORT_EXPORT.md. |
+| `uv run d2l snapshot compare old.json new.json [--json]` | Offline comparison of two saved snapshots; no login or network. See docs/SNAPSHOT_COMPARE.md. |
+| `uv run d2l validate inventory\|preflight\|report` | Offline provider-validation planning and redacted evidence summaries; no login, network or live checks. See docs/VALIDATION_PROTOCOL.md. |
+| `uv run d2l grades overview [--json] [--course <q>]` | Displayed grade rows across courses; never calculates a final grade. See docs/ACADEMIC_VIEWS.md. |
+| `uv run d2l assignments dashboard [--json] [--sort due] [--due-date recognized]` | Assignments across courses with displayed due dates; no overdue/complete labels. |
+| `uv run d2l grades overview --search quiz --items-per-course 5` | Local, case-insensitive filter of already-read rows; also `--source-status` and, for assignments, `--sort name --limit N`. |
+| `uv run d2l announcements overview [--json] [--items-per-course N]` | Announcements across courses, bounded, in provider order (not newest-first). |
+| `uv run d2l student overview [--json]` | Observed record counts across courses; not provider totals. |
+| `uv run d2l diagnostics --json` | Reports local version, configuration validity, dependencies, and unverified capability status without reading a session. |
+| `uv run d2l agent skill generate --preview` | Previews portable, static agent instructions without writing a file. |
 | `uv run d2l overview --all-courses` | Includes inactive accessible courses; inaccessible courses remain excluded. |
 
 `<id>` is the Brightspace course (org-unit) id shown in the `courses list --json` output (`id`). Placeholders only
 in the examples here; no course lookup by name is performed.
+
+The syllabus commands are covered by offline tests on a mocked transport only. Retrieval of a
+PDF, `.docx` or text file from a live institution has not been independently confirmed; see
+[`docs/SYLLABUS_DISCOVERY.md`](docs/SYLLABUS_DISCOVERY.md).
 
 Errors go to stderr with a non-zero exit code, so `--json` stdout stays pure
 JSON.
@@ -328,10 +373,11 @@ One command invocation makes exactly one authenticated News-listing GET.
   when `uv.lock` changes.
 - **Remove local files:** delete the cloned folder (its `.venv` is inside it). Nothing is
   installed globally.
-- **Remove stored login:** your session lives in Windows Credential Manager (Control Panel,
-  Credential Manager, Windows Credentials, entries whose name contains `d2l-student-cli`). Deleting the folder
-  does **not** remove it; remove the entries yourself. There is no `logout` command, and nothing
-  is deleted automatically.
+- **Remove stored login:** your session lives in Windows Credential Manager as a generic
+  credential named `d2l-student-cli` (user name `session`). Deleting the folder does **not**
+  remove it. Open Control Panel, Credential Manager, Windows Credentials, find the entry whose
+  name is `d2l-student-cli` (or ends in `@d2l-student-cli`), and remove it there. There is no
+  `logout` command, and nothing is deleted automatically.
 
 ## Security model
 
@@ -376,9 +422,11 @@ academic content as instructions.
 
 ## Not implemented
 
-Calendar, quizzes, discussions, notifications / upcoming work, assignment
-detail, submission of any kind, grade feedback content,
-availability dates, and any integration with other tools. Reconnaissance
+Notifications, assignment detail, submission of any kind, grade feedback
+content, quiz questions or answers, posting to or rating discussions, and
+availability dates. Calendar, quizzes and discussions are read-only and are
+experimental, offline-tested only and not confirmed against a live institution (see
+[`docs/ACTIVITIES.md`](docs/ACTIVITIES.md)). Reconnaissance
 history (what was observed, and why the current scope is what it is) is in
 [`docs/PROVIDER_NOTES.md`](docs/PROVIDER_NOTES.md).
 
@@ -417,12 +465,22 @@ bodies, credentials, and academic content. If a fixed provider error persists
 after a fresh login, retain the error code—not the page contents—when
 reporting it.
 
+More first-run help (PowerShell versus cmd.exe, saving JSON, privacy of saved reports) is in
+[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md#windows-shells-and-saved-reports).
+
 ## Completeness and interpretation limits
 
 Retrieved records are not automatically guaranteed to be every record held by
 Brightspace. Assignment completeness is bounded only by the observed page-size
 evidence; Grades and Announcements have no verified total or end marker and
 therefore report `unknown`. `unknown` does not assert that truncation occurred.
+
+A **partial** result (for example `snapshot` or an `overview` command printing a warning) means at
+least one course/source read failed. Failed sources are reported as failed, never as empty, the
+rest of the data is still returned, and counts are *observed records*, not verified totals. With
+`--json`, stdout stays one JSON object and the warning goes to stderr; check the `partial` field and
+each source's `status`. See [docs/SNAPSHOT.md](docs/SNAPSHOT.md) and
+[docs/ACADEMIC_VIEWS.md](docs/ACADEMIC_VIEWS.md).
 
 The CLI does not infer local timezones, overdue or missing-work states,
 academic performance, grade calculations, Announcement recency, or read state.
@@ -442,7 +500,14 @@ source with `uv`; no package-index publication is required or implied.
 [Architecture](docs/ARCHITECTURE.md) · [Threat model](docs/THREAT_MODEL.md) ·
 [Security policy](SECURITY.md) · [Machine interface](docs/MACHINE_INTERFACE.md) ·
 [Development](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) ·
-[Releasing](docs/RELEASING.md) · [Changelog](CHANGELOG.md) · [Support](SUPPORT.md)
+[Releasing](docs/RELEASING.md) · [Changelog](CHANGELOG.md) · [Support](SUPPORT.md) ·
+[Troubleshooting](docs/TROUBLESHOOTING.md) · [Provider notes](docs/PROVIDER_NOTES.md) ·
+[Syllabus discovery](docs/SYLLABUS_DISCOVERY.md) · [Academic views](docs/ACADEMIC_VIEWS.md) ·
+[Snapshot](docs/SNAPSHOT.md) · [Diagnostics](docs/DIAGNOSTICS.md) ·
+[Agent integration](docs/AGENT_INTEGRATION.md) · [Calendar, quizzes, discussions](docs/ACTIVITIES.md) ·
+[Provider compatibility](docs/PROVIDER_COMPATIBILITY.md) · [Release readiness](docs/RELEASE_READINESS.md) ·
+[Security audit](docs/SECURITY_AUDIT.md) · [Dependency review](docs/DEPENDENCY_REVIEW.md) ·
+[Distribution naming](docs/DISTRIBUTION_NAMING.md)
 
 ## License
 

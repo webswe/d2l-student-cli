@@ -24,6 +24,18 @@ the final release commit, created only after the commit that dates the changelog
 A published tag is never moved. For later cycles, set pre-release package metadata before
 creating distributable RC artifacts.
 
+## Distribution checks and naming
+
+CI builds the wheel and sdist, runs `scripts/verify_dist.py` (forbidden files, console script,
+metadata, license, and no concrete local user path or personal email address in any shipped text
+file), and builds a second time to confirm both artifacts are byte-identical. Run the same
+`uv build` twice locally and compare checksums before an owner-approved release. The index name
+`d2l-cli` belongs to an unrelated project; see [DISTRIBUTION_NAMING.md](DISTRIBUTION_NAMING.md)
+before any publication. Nothing in this repository publishes automatically.
+The current audit, rename rehearsal and first-release conditions are in
+[RELEASE_CANDIDATE_AUDIT.md](RELEASE_CANDIDATE_AUDIT.md); how to merge without surprising attribution is in
+[MERGE_AUTHORSHIP.md](MERGE_AUTHORSHIP.md).
+
 ## Offline acceptance checklist
 
 Run from a clean checkout with Python 3.11 and the locked environment:
@@ -79,8 +91,9 @@ Recommendations (do not block): additional platforms, extra badges, further refa
 ## Maintainer release checklist
 
 1. Confirm CI is green on the exact commit (`gh run list --branch main`).
-2. Bump `version` in `pyproject.toml`, run `uv lock`, replace `(release date pending)` in
-   `CHANGELOG.md` with the release date, commit.
+2. Confirm `version` in `pyproject.toml` is the intended release (bump it and run `uv lock` only
+   if it is not), replace `(release date pending)` in `CHANGELOG.md` with the approved release
+   date, and commit. Tag only after CI has passed on that exact commit.
 3. In a fresh clone in a temp directory: `uv sync --locked`, the offline checklist above, then
    `uv build --out-dir <tmp>` and `python scripts/verify_dist.py <tmp>`.
 4. Install the wheel into a new venv; run `d2l --version` and `d2l --help`.
@@ -92,8 +105,9 @@ Recommendations (do not block): additional platforms, extra badges, further refa
 
 - **GitHub source**: public visibility, license and protections are owner decisions.
 - **GitHub Releases**: only artifacts built and inspected per the checklist above.
-- **PyPI**: not published. Before the first upload, check name availability for `d2l-cli`, resolve
-  the license, and prefer Trusted Publishing (OIDC) from a workflow that runs only on a manually
+- **PyPI**: this project is not published. The distribution is named `d2l-student-cli` (the index name
+  `d2l-cli` belongs to an unrelated project); re-verify the name's availability on the day of any upload. Confirm the
+  MIT license metadata, and prefer Trusted Publishing (OIDC) from a workflow that runs only on a manually
   approved release in a protected `pypi` environment, never on an ordinary push or tag. Validate
   on TestPyPI first as its own approved step. No publishing workflow exists in this repository.
 - **Standalone Windows executable**: not available.
