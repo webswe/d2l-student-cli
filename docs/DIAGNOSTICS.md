@@ -49,3 +49,13 @@ is not echoed. No configuration file exists by design: persisting a site choice
 in a file would need its own permission, overwrite and Windows-portability
 review. Configuration precedence is the `D2L_CLI_BASE_URL` environment variable,
 then the built-in default.
+
+## Next steps in text output
+
+The text form of `d2l diagnostics` (with or without `--extended`) ends with a "Next steps" list. It is
+guidance for a person and is not part of the JSON contract: `--json` output is unchanged and carries no
+hint text. The list says how to fix an invalid `D2L_CLI_BASE_URL` (without echoing the rejected value),
+which dependency to reinstall, that Python 3.11 or newer and Windows are required, that the Chromium browser
+is not checked here (run `uv run playwright install chromium` if login cannot start a browser), and that a
+stored or still-valid session and site compatibility are **not verified** by this command. It never prints a
+local path, credential or stored value, and it makes no network or credential-store access.

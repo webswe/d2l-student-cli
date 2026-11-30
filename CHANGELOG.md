@@ -5,6 +5,14 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Fixed: human-readable output no longer crashes with an uncaught `UnicodeEncodeError` traceback when stdout
+  or stderr use a code page or pipe that cannot encode a character (for example the em dash in report
+  headings, or non-Latin course names, on a legacy Windows code page). Unencodable characters now print as
+  `?`. JSON output is unaffected: it is ASCII-only and lossless.
+- `d2l diagnostics` text output now ends with "Next steps" that say how to fix an invalid
+  `D2L_CLI_BASE_URL`, reinstall missing dependencies, handle an unsupported Python or platform, install the
+  Chromium browser, and what the command did not verify (a stored or valid session, site compatibility).
+  The hints are text only and never print a path, credential or the rejected URL; `--json` is unchanged.
 - `assignments dashboard` (text and Markdown) no longer prints "No assignments to show." directly under a
   course whose read failed. It now says how many courses were read, how many failed, and that the result
   is not a complete answer. A run with no failures keeps the old wording. JSON output is unchanged, and a

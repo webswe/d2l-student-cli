@@ -82,6 +82,7 @@ from d2l_cli.compat_evidence import (
     render_report_text,
 )
 from d2l_cli.config import Config, load_config
+from d2l_cli.console_safety import harden_output_streams
 from d2l_cli.content_search import (
     DEFAULT_SEARCH_LIMIT,
     MAX_SEARCH_LIMIT,
@@ -105,7 +106,11 @@ from d2l_cli.course_resolver import (
 )
 from d2l_cli.course_service import CourseService
 from d2l_cli.credentials import KeyringCredentialStore
-from d2l_cli.diagnostics import diagnostics_report, extended_diagnostics_report
+from d2l_cli.diagnostics import (
+    diagnostics_hints,
+    diagnostics_report,
+    extended_diagnostics_report,
+)
 from d2l_cli.discussion_service import DiscussionService
 from d2l_cli.grade_service import GradeService
 from d2l_cli.markdown_report import render_snapshot_markdown
@@ -277,6 +282,10 @@ def diagnostics(
     missing = [name for name, available in report["dependencies"].items() if not available]
     if missing:
         typer.echo(f"Missing local dependencies: {', '.join(missing)}")
+    typer.echo("")
+    typer.echo("Next steps:")
+    for hint in diagnostics_hints(report):
+        typer.echo(f"  - {hint}")
 
 
 @agent_skill_app.command("generate")
@@ -2433,6 +2442,7 @@ def student_overview(
 
 
 def main() -> None:
+    harden_output_streams()
     app()
 
 

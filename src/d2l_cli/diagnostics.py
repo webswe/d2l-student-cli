@@ -83,3 +83,44 @@ def diagnostics_report() -> dict[str, Any]:
         "provider_verification": "not_performed",
         "known_limitations": list(_LIMITATIONS),
     }
+
+
+def diagnostics_hints(report: dict[str, Any]) -> list[str]:
+    """Plain-language next steps for a diagnostics report. Offline; reads only ``report``.
+
+    Hints are text for people and are never part of the JSON contract. They name only commands
+    and environment-variable names, never a path, credential or stored value. The browser hint is
+    always included: the ``playwright`` package being importable says nothing about whether the
+    Chromium binary it needs has been downloaded.
+    """
+    hints: list[str] = []
+    if not report["configuration_valid"]:
+        hints.append(
+            "Configuration: D2L_CLI_BASE_URL must be a plain https origin (no credentials, path, "
+            "query or fragment). Check one with 'd2l setup --base-url <https-origin>', or remove "
+            "the variable to use the built-in default."
+        )
+    missing = [name for name, present in report["dependencies"].items() if not present]
+    if missing:
+        hints.append(
+            f"Dependencies: {', '.join(missing)} not importable. Reinstall the locked dependencies "
+            "('uv sync --locked' in the repository)."
+        )
+    if report.get("python_supported") is False:
+        hints.append("Python: version 3.11 or newer is required.")
+    platform_info = report.get("platform")
+    if platform_info is not None and platform_info["system"] != "Windows":
+        hints.append(
+            "Platform: Windows is the only supported system (it needs Windows Credential "
+            "Manager); login and stored sessions are not expected to work here."
+        )
+    hints.append(
+        "Browser: the Chromium binary is not checked here. If 'd2l auth login' cannot start a "
+        "browser, run 'uv run playwright install chromium' and try again."
+    )
+    hints.append(
+        "Not verified here: whether a session is stored or still valid ('d2l auth status' reports "
+        "the stored-session state; a login only succeeds when you complete it), and whether the "
+        "site is compatible. Those need a login or provider access, which this command never uses."
+    )
+    return hints
