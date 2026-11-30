@@ -31,7 +31,8 @@ tools. It cannot change anything in Brightspace.
 Supported environments and limits are listed in the table above and in the sections below.
 
 **Names.** The GitHub repository is `d2l-student-cli`. The Python distribution (as shown by
-`pip`/`uv`) is `d2l-cli`, the import package is `d2l_cli`, and the command is `d2l`.
+`pip`/`uv`) is `d2l-cli`, the import package is `d2l_cli`, and the command is `d2l`
+(`d2l-student` is an identical alias that cannot clash with another tool's `d2l` command).
 
 > **Do not run `pip install d2l-cli`.** This project is not on PyPI, and that name on PyPI belongs
 > to a different, unrelated project (which also installs a `d2l` command). Install only from this
@@ -178,6 +179,7 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l snapshot --format markdown` | Renders that same bounded snapshot as a safe Markdown report. |
 | `uv run d2l snapshot --json --output snap.json` | Writes the snapshot to a **new** local file (never overwrites). See docs/REPORT_EXPORT.md. |
 | `uv run d2l snapshot compare old.json new.json [--json]` | Offline comparison of two saved snapshots; no login or network. See docs/SNAPSHOT_COMPARE.md. |
+| `uv run d2l validate inventory\|preflight\|report` | Offline provider-validation planning and redacted evidence summaries; no login, network or live checks. See docs/VALIDATION_PROTOCOL.md. |
 | `uv run d2l grades overview [--json] [--course <q>]` | Displayed grade rows across courses; never calculates a final grade. See docs/ACADEMIC_VIEWS.md. |
 | `uv run d2l assignments dashboard [--json] [--sort due] [--due-date recognized]` | Assignments across courses with displayed due dates; no overdue/complete labels. |
 | `uv run d2l grades overview --search quiz --items-per-course 5` | Local, case-insensitive filter of already-read rows; also `--source-status` and, for assignments, `--sort name --limit N`. |

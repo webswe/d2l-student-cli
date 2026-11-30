@@ -39,6 +39,7 @@ Security = "https://github.com/webswe/d2l-student-cli/blob/main/SECURITY.md"
 
 [project.scripts]
 d2l = "d2l_cli:main"
+d2l-student = "d2l_cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.32,<0.12.0"]

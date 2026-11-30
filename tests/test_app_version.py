@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import tomllib
 from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -13,6 +15,10 @@ from d2l_cli import app_version
 from d2l_cli.cli import app
 from d2l_cli.diagnostics import diagnostics_report
 
+# The distribution name is read from pyproject so a rename never needs a test edit.
+DIST = tomllib.loads(
+    (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+)["project"]["name"]
 OURS = [SimpleNamespace(group="console_scripts", value="d2l_cli:main")]
 OTHER_PROJECT = [SimpleNamespace(group="console_scripts", value="d2l.cli:cli")]
 
@@ -28,7 +34,7 @@ def fake_distributions(table: dict[str, tuple[str, list[Any]]]) -> Any:
 
 
 def test_installed_version_matches_the_real_installed_distribution() -> None:
-    assert app_version.installed_version() == version("d2l-cli")
+    assert app_version.installed_version() == version(DIST)
     assert app_version.installed_version() != "unknown"
 
 
@@ -80,8 +86,8 @@ def test_version_flag_and_diagnostics_use_the_shared_lookup(
 ) -> None:
     """A rename must not turn the reported version into 'unknown' without any test noticing."""
     result = CliRunner().invoke(app, ["--version"])
-    assert result.exit_code == 0 and result.stdout.strip() == f"d2l-cli {version('d2l-cli')}"
-    assert diagnostics_report()["application_version"] == version("d2l-cli")
+    assert result.exit_code == 0 and result.stdout.strip() == f"d2l-cli {version(DIST)}"
+    assert diagnostics_report()["application_version"] == version(DIST)
     monkeypatch.setattr(app_version, "packages_distributions", lambda: {})
     monkeypatch.setattr(
         app_version, "distribution", fake_distributions({"d2l-student-cli": ("4.5.6", OURS)})

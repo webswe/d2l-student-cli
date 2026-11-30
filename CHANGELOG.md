@@ -7,6 +7,20 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 - `scripts/acceptance_smoke.py` and an offline fictional student-workflow test; CI now runs the
   smoke against the installed wheel. Troubleshooting gains Windows-shell and saved-report privacy notes.
+- `d2l validate inventory|preflight|report`: offline provider-validation planning. A versioned
+  inventory and manifest (closed vocabularies, fail-closed loading, default budget of one provider
+  read per target) and a closed, typed, redaction-by-construction compatibility-evidence model with
+  a tenant-scoped report. No login, network or live validation
+  ([docs/VALIDATION_PROTOCOL.md](docs/VALIDATION_PROTOCOL.md),
+  [docs/COMPATIBILITY_EVIDENCE.md](docs/COMPATIBILITY_EVIDENCE.md)).
+- Attachment safety hardening (no download capability added): same-origin references now refuse
+  `..;` path-parameter segments, encoded control characters, `%uXXXX`, overlong UTF-8 and a third
+  encoding layer; direct file names refuse bidi/format characters, `aux .pdf`-style reserved names,
+  `COM¹`-style superscript devices and over-long names. Adds an unwired, offline-only
+  download pipeline and the evidence gates for any future file command
+  ([docs/ATTACHMENT_READINESS.md](docs/ATTACHMENT_READINESS.md)).
+- `d2l-student` console command, identical to `d2l`, for environments where another tool also installs `d2l`.
+  Tests no longer hard-code the distribution name, and a guard checks the import package survives a rename.
 
 - Local display filters for the cross-course views: `--search`, `--source-status`,
   `--items-per-course`, `assignments dashboard --limit` and `--sort name`. They never change
