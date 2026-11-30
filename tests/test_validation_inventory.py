@@ -223,3 +223,43 @@ def test_preflight_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     runner.invoke(cli.app, ["validate", "preflight", "--json"])
     runner.invoke(cli.app, ["validate", "inventory", "--json"])
     assert sorted(p.name for p in tmp_path.iterdir()) == before
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["validate", "inventory", "--json"],
+        ["validate", "inventory", "--manifest"],
+        ["validate", "preflight", "--json"],
+        ["validate", "report", "evidence.json", "--json"],
+    ],
+)
+def test_every_validate_command_is_offline_and_credential_free(
+    args: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Network, configuration, credentials and the session store are all booby-trapped."""
+    import httpx
+
+    import d2l_cli.config as config
+    import d2l_cli.session_store as session_store
+
+    def boom(*_: object, **__: object) -> None:
+        raise AssertionError("a validate command must stay offline")
+
+    monkeypatch.setattr(socket, "socket", boom)
+    monkeypatch.setattr(socket, "create_connection", boom)
+    monkeypatch.setattr(socket, "getaddrinfo", boom)
+    monkeypatch.setattr(httpx.Client, "send", boom)
+    monkeypatch.setattr(config, "load_config", boom)
+    monkeypatch.setattr(session_store.SessionStore, "__init__", boom)
+    monkeypatch.setattr(cli, "_load_cli_config", boom)
+    monkeypatch.setattr(cli, "_build_auth_service", boom)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "evidence.json").write_text(
+        json.dumps({"schema_version": 1, "kind": "compatibility_evidence", "records": []}),
+        encoding="utf-8",
+    )
+    before = sorted(p.name for p in tmp_path.iterdir())
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.stderr
+    assert sorted(p.name for p in tmp_path.iterdir()) == before
