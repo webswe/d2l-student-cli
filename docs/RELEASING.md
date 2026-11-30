@@ -91,11 +91,11 @@ that changes the repository is a normal reviewed pull request; the last three ne
 2. **Re-check the name** `d2l-student-cli` on the package index on the day of any upload; a 404 is
    an observation, not a reservation.
 3. **Freeze**: `main` has green CI on its latest commit and no feature pull request is pending.
-4. **Fold the changelog**: done in the final-verification pull request: the former `Unreleased`
-   entries are merged into a single `0.1.0 (release date pending)` section with the known limitations,
-   and an empty `Unreleased` heading remains for later work. The date stays `(release date pending)`
-   until the owner approves it; replacing it is its own reviewed commit (step 8, first item). Do not
-   change `version` unless the owner chooses a different number.
+4. **Fold the changelog**: done. The former `Unreleased` entries are merged into a single `0.1.0`
+   section with the known limitations, and an empty `Unreleased` heading remains for later work. The
+   heading was dated `2026-11-30` in its own reviewed commit (step 8, first item); dating the changelog
+   does not tag, publish or release anything. If the real release happens on a later day, correct the date
+   in a new commit before tagging. Do not change `version` unless the owner chooses a different number.
 5. **Fresh-clone acceptance** at that exact commit, in a temporary directory: the offline checklist
    above, `uv build`, `scripts/verify_dist.py`, and the installed-wheel check
    (`scripts/acceptance_smoke.py`).
