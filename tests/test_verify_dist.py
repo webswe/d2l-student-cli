@@ -26,8 +26,11 @@ def load_script() -> ModuleType:
 
 
 verify = load_script()
-PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+PROJECT = PYPROJECT["project"]
 NAME, VERSION = PROJECT["name"].replace("-", "_"), PROJECT["version"]
+# The import package may differ from the distribution name (``module-name``).
+MODULE = PYPROJECT.get("tool", {}).get("uv", {}).get("build-backend", {}).get("module-name", NAME)
 
 
 def write_dist(
@@ -46,7 +49,7 @@ def write_dist(
         f"{info}/METADATA": metadata,
         f"{info}/entry_points.txt": "[console_scripts]\nd2l = d2l_cli:main\n",
         f"{info}/licenses/LICENSE": "MIT License\n",
-        f"{NAME}/cli.py": "print('hi')\n",
+        f"{MODULE}/cli.py": "print('hi')\n",
         **(extra_wheel or {}),
     }
     with zipfile.ZipFile(directory / f"{NAME}-{VERSION}-py3-none-any.whl", "w") as archive:

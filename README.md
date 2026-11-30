@@ -31,7 +31,8 @@ tools. It cannot change anything in Brightspace.
 Supported environments and limits are listed in the table above and in the sections below.
 
 **Names.** The GitHub repository is `d2l-student-cli`. The Python distribution (as shown by
-`pip`/`uv`) is `d2l-cli`, the import package is `d2l_cli`, and the command is `d2l`.
+`pip`/`uv`) is `d2l-cli`, the import package is `d2l_cli`, and the command is `d2l`
+(`d2l-student` is an identical alias that cannot clash with another tool's `d2l` command).
 
 > **Do not run `pip install d2l-cli`.** This project is not on PyPI, and that name on PyPI belongs
 > to a different, unrelated project (which also installs a `d2l` command). Install only from this
