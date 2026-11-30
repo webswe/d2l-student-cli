@@ -97,6 +97,14 @@ _LAUNCHERS = {
     "os.spawnv",
     "os.execv",
     "os.execl",
+    "os.execvp",
+    "os.execve",
+    "os.spawnvp",
+    "os.spawnve",
+    "asyncio.create_subprocess_exec",
+    "asyncio.create_subprocess_shell",
+    "importlib.import_module",
+    "multiprocessing",
     "webbrowser",
     "pty",
 }
@@ -212,6 +220,13 @@ def audit_agent_subprocess_use(source: str) -> list[str]:  # noqa: C901 - one li
                 problems.append("subprocess must not be aliased")
         elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "subprocess":
             problems.append("from-import of subprocess")
+
+    for node in ast.walk(tree):
+        # `getattr(subprocess, "run")`, `x = subprocess`, passing the module around, etc.
+        if isinstance(node, ast.Name) and node.id == "subprocess":
+            above = parent.get(id(node))
+            if not (isinstance(above, ast.Attribute) and above.value is node):
+                problems.append("subprocess used other than as a direct `subprocess.<name>`")
 
     sites: list[tuple[str, str]] = []
     calls: dict[tuple[str, str], ast.Call] = {}
@@ -387,6 +402,10 @@ _INJECTIONS = {
         'def sneaky() -> None:\n    subprocess.call("calc", shell=True)'
     ),
     "aliased launcher": lambda: _appended("launch = subprocess.run"),
+    "getattr indirection": lambda: _appended(
+        'def sneaky() -> None:\n    getattr(subprocess, "run")(["calc.exe"])'
+    ),
+    "module passed as a value": lambda: _appended("handle = subprocess"),
     "from-import of run": lambda: _appended("from subprocess import run"),
     "aliased module import": lambda: _appended("import subprocess as sp"),
     "snapshot command changed": lambda: _replaced('"snapshot", "--json"', '"calendar", "--json"'),
@@ -405,6 +424,11 @@ def test_injected_unsafe_process_launches_are_still_detected(label: str) -> None
 @pytest.mark.parametrize(
     "extra",
     [
+        "import importlib\nimportlib.import_module('subprocess')\n",
+        "import asyncio\nasyncio.create_subprocess_exec\n",
+        "import asyncio\nasyncio.create_subprocess_shell\n",
+        "import os\nos.execvp\n",
+        "import multiprocessing\n",
         'import os\nos.system("x")\n',
         'import subprocess\nsubprocess.run(["x"])\n',
         "from os import system\n",
