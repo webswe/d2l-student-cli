@@ -84,16 +84,18 @@ Before tagging, verify all of the following:
 An ordered checklist for turning the current `main` into the first public release. Every step
 that changes the repository is a normal reviewed pull request; the last three need the owner.
 
-1. **Resolve open decisions**: the two Dependabot pull requests, the `--version` banner name (see
-   [RELEASE_CANDIDATE_AUDIT.md](RELEASE_CANDIDATE_AUDIT.md)), and the distribution-name check below.
+1. **Resolve open decisions** (status 2026-11-30): the two Dependabot pull requests (#2, #3) and the
+   distribution rename (#33) are merged, and the `--version` banner stays `d2l-cli <version>` for
+   `0.1.0` (see [RELEASE_CANDIDATE_AUDIT.md](RELEASE_CANDIDATE_AUDIT.md)). The distribution-name check
+   below is repeated on the day of any upload.
 2. **Re-check the name** `d2l-student-cli` on the package index on the day of any upload; a 404 is
    an observation, not a reservation.
 3. **Freeze**: `main` has green CI on its latest commit and no feature pull request is pending.
-4. **Fold the changelog**: `CHANGELOG.md` currently has an `Unreleased` section above a separate
-   `0.1.0 (release date pending)` heading. In one reviewed commit, merge the `Unreleased` entries
-   into the `0.1.0` section, state the known limitations (README "Other limits to know about"), and
-   replace `(release date pending)` with the date the owner approves. Do not change `version`
-   unless the owner chooses a different number.
+4. **Fold the changelog**: done in the final-verification pull request: the former `Unreleased`
+   entries are merged into a single `0.1.0 (release date pending)` section with the known limitations,
+   and an empty `Unreleased` heading remains for later work. The date stays `(release date pending)`
+   until the owner approves it; replacing it is its own reviewed commit (step 8, first item). Do not
+   change `version` unless the owner chooses a different number.
 5. **Fresh-clone acceptance** at that exact commit, in a temporary directory: the offline checklist
    above, `uv build`, `scripts/verify_dist.py`, and the installed-wheel check
    (`scripts/acceptance_smoke.py`).
@@ -101,9 +103,14 @@ that changes the repository is a normal reviewed pull request; the last three ne
 7. **Provenance record**: run `python scripts/release_provenance.py <dist> --commit <sha> --tag vX.Y.Z`
    and keep its JSON with the release notes (artifact hashes, versions, console scripts, the Python
    that ran the check). It writes nothing and publishes nothing.
-8. **Owner only, each a separate approval**: the annotated tag on the verified commit (its name must
-   equal `v` plus the package version), a TestPyPI upload and check, the PyPI upload, and the GitHub
-   Release with the same verified artifacts.
+8. **Owner only. Each item is a separate approval; approving one never authorizes the next.** In order:
+   1. the final changelog date and the dating commit;
+   2. CI green on that exact commit, then a fresh-clone rebuild and `verify_dist.py` of that commit;
+   3. the annotated tag on the verified commit (its name must equal `v` plus the package version);
+   4. a TestPyPI upload and a clean install check from it;
+   5. the PyPI upload of the same verified artifacts;
+   6. the GitHub Release with the same verified artifacts.
+   If an artifact hash differs from the verified record at any point, stop and re-verify.
 9. **After publication only**: change the README install instructions in the same step, keeping the
    warning that `d2l-cli` is a different project.
 

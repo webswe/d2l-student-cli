@@ -9,6 +9,15 @@ public PyPI lookup on that date and must be re-checked before any decision.
 > [DISTRIBUTION_NAMING.md](DISTRIBUTION_NAMING.md)); statements below about the name `d2l-cli` describe the
 > state on the assessment date.
 
+> **Update 2026-11-30 (final verification, `main` `c711cd5`):** the Dependabot pull requests #2 and #3, the
+> distribution rename (#33), the browser-launch fix (#34) and the release-provenance hardening (#35) are
+> all merged, and no pull request is open. The "Package-name collision", "Reproducibility" and "Release
+> gates" sections below describe the 2026-11-28 state: CI and the final-verification run compare two builds (byte-identical;
+> see [RELEASING.md](RELEASING.md)), `d2l-student-cli` returned
+> HTTP 404 on 2026-11-30 (an observation, not a reservation), and the changelog is folded into a single
+> `0.1.0 (release date pending)` section. Still owner actions: the changelog date, the tag, any index
+> upload, the GitHub Release and the first supervised provider validation.
+
 ## Summary
 
 | Area | State | Blocking? |

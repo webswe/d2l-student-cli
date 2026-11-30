@@ -60,6 +60,13 @@ the owner's decision, and a same-day availability re-check. Do not rename the im
 
 ## Decision C: conditions before a first public release
 
+> **Update 2026-11-30 (final verification):** conditions 1 and 2 below are met (rename #33 and the
+> Dependabot pull requests #2 and #3 are merged, with green CI on `main` `c711cd5`), the
+> release-note limitations (condition 3) are in the folded `0.1.0` changelog section, and a fresh-clone
+> run, two-build comparison and provenance record exist for `c711cd5`. Conditions 4 and 6 (changelog
+> date, tag, index upload, GitHub Release) remain owner approvals. The list below is the original
+> 2026-11-29 wording.
+
 Real blockers (from [RELEASING](RELEASING.md)'s own definition of a blocker), none of which this
 session could clear for the owner:
 
