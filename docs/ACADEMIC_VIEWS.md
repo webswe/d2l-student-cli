@@ -39,6 +39,13 @@ A text or Markdown `assignments dashboard` with no items says, when any selected
 that the answer is incomplete (it names how many courses were read and how many failed) instead of
 "No assignments to show."; a failed read is never presented as an empty course. JSON is unchanged.
 
+The text and Markdown dashboard also states, for the rows it shows, how many have a recognized displayed
+due date and how many have none, and, when a local filter hides every observed assignment, says how many
+were hidden instead of "No assignments to show." These lines are derived from fields already in the JSON
+(`due_date_recognized`, `observed_assignment_count`, `filters`) and add no field. Due dates stay
+timezone-naive wall-clock values (the model refuses an asserted timezone); no overdue, late or completed
+state is computed.
+
 ## Exit codes and streams
 
 * stdout carries only the report or JSON object.
