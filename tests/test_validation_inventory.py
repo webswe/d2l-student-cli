@@ -263,3 +263,85 @@ def test_every_validate_command_is_offline_and_credential_free(
     result = runner.invoke(cli.app, args)
     assert result.exit_code == 0, result.stderr
     assert sorted(p.name for p in tmp_path.iterdir()) == before
+
+
+# -- a manifest may add caveats but never remove one (audit finding) -------------------------
+
+
+def test_a_fully_stripped_manifest_is_refused() -> None:
+    """Regression: dropping every question, redaction and limitation was once accepted."""
+    document = manifest()
+    for target in document["targets"]:
+        target["completeness_questions"] = []
+        target["redaction_requirements"] = []
+        target["limitations"] = []
+    with pytest.raises(vi.ManifestError):
+        vi.validate_manifest(document)
+
+
+@pytest.mark.parametrize(
+    ("field", "code"),
+    [
+        ("completeness_questions", "completeness_questions_dropped"),
+        ("redaction_requirements", "redaction_requirements_dropped"),
+        ("limitations", "limitations_dropped"),
+    ],
+)
+@pytest.mark.parametrize("index", range(len(vi.FEATURES)))
+def test_removing_any_single_required_item_is_refused(index: int, field: str, code: str) -> None:
+    document = manifest()
+    target = document["targets"][index]
+    if not target[field]:
+        pytest.skip("this feature has no required items in that field")
+    target[field] = target[field][:-1]
+    with pytest.raises(vi.ManifestError) as caught:
+        vi.validate_manifest(document)
+    assert caught.value.code == code
+
+
+def test_adding_extra_caveats_is_allowed() -> None:
+    document = manifest()
+    target = document["targets"][0]
+    target["limitations"] = sorted({*target["limitations"], "html_layout_may_change"})
+    target["completeness_questions"] = sorted(
+        {*target["completeness_questions"], "empty_response_is_not_proof_of_absence"}
+    )
+    assert vi.validate_manifest(document)["targets"][0]["limitations"] == target["limitations"]
+
+
+@pytest.mark.parametrize("key", ["routes", "authorized_operations", "excluded_routes", "retries"])
+def test_a_manifest_cannot_carry_routes_or_authorization_fields(key: str) -> None:
+    document = manifest()
+    document["targets"][0][key] = ["/d2l/anything"]
+    with pytest.raises(vi.ManifestError) as caught:
+        vi.validate_manifest(document)
+    assert caught.value.code == "invalid_manifest"
+
+
+def test_features_with_excluded_routes_must_keep_that_limitation() -> None:
+    by = {e.feature: e for e in vi.INVENTORY}
+    assert "excluded_routes_not_covered" in vi.required_limitations(by["discussions"])
+    assert "excluded_routes_not_covered" not in vi.required_limitations(by["course_enumeration"])
+
+
+# -- the inventory must match the provider source (drift guard) ------------------------------
+
+PROVIDERS = Path(__file__).resolve().parents[1] / "src" / "d2l_cli" / "providers"
+
+
+def test_every_inventory_route_appears_in_provider_source() -> None:
+    source = "\n".join(p.read_text(encoding="utf-8") for p in PROVIDERS.glob("*.py"))
+    for entry in vi.INVENTORY:
+        for route in (*entry.routes, *entry.excluded_routes):
+            static = [part for part in route.split("/") if part and "{" not in part]
+            assert static, route
+            joined = "/".join(static[-2:]) if len(static) > 1 else static[0]
+            assert static[-1] in source, (entry.feature, route)
+            if len(static) > 1:
+                assert joined in source or static[-2] in source, (entry.feature, route)
+
+
+def test_discussion_posts_are_listed_only_as_excluded_routes() -> None:
+    entry = {e.feature: e for e in vi.INVENTORY}["discussions"]
+    assert any(r.endswith("/posts/") for r in entry.excluded_routes)
+    assert not any("posts" in r or "topics" in r for r in entry.routes)
