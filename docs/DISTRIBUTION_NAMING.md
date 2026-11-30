@@ -1,15 +1,40 @@
-# Distribution naming and release strategy (plan only)
+# Distribution naming and release strategy
 
-**Status: a plan. Nothing was renamed, published, tagged or released.** Any rename needs new,
-explicit owner approval. Facts below were checked on 2026-11-29.
+**Status: the distribution rename to `d2l-student-cli` is applied in the source tree (owner-approved).
+Nothing was published, tagged or released, and the version is unchanged.** The sections below the
+"Applied" section are the original plan and rehearsal, kept as history; their present-tense wording about
+`d2l-cli` describes the state *before* the rename. Facts in the plan were checked on 2026-11-29.
+
+## Applied: the rename (owner-approved)
+
+| Item | State |
+| --- | --- |
+| `[project] name` | `d2l-student-cli` (wheel `d2l_student_cli-0.1.0-py3-none-any.whl`, sdist `d2l_student_cli-0.1.0.tar.gz`) |
+| Build backend | `[tool.uv.build-backend] module-name = "d2l_cli"`; the `src/d2l_cli` directory and every import are unchanged |
+| `uv.lock` | the workspace package entry is `d2l-student-cli` (a one-line change) |
+| Executables | `d2l` and `d2l-student`, both `d2l_cli:main` |
+| Credential-store service | `d2l-student-cli`, unchanged; stored sessions are unaffected |
+| Version | `0.1.0`, unchanged: the rename is not a release |
+| `--version` banner | still prints the product name `d2l-cli` and the installed version (a documented output; not changed here) |
+| Version lookup | tries `d2l-student-cli` first and `d2l-cli` second, and accepts a distribution only if it owns the `d2l_cli` console script, so the unrelated `d2l-cli` project can never be reported as this application |
+
+**Upgrade note.** There is nothing published to uninstall. An existing source checkout runs `uv sync`
+after pulling the rename, which replaces the old `d2l-cli` environment entry with `d2l-student-cli`.
+
+**Index status.** Nothing is uploaded. PyPI availability of `d2l-student-cli` is a point-in-time
+observation and **does not reserve the name**; only a first upload does. Re-check immediately before any
+publication. Checked 2026-11-30 (UTC) against `pypi.org`: `/pypi/<name>/json` returned HTTP 404 for
+`d2l-student-cli`, `d2l_student_cli`, `d2l.student.cli`, `D2L-Student-CLI` and `d2l-student`; the simple index
+returned 404 for `d2l-student-cli` and `d2l-student`; `test.pypi.org` returned 404 for `d2l-student-cli`;
+`d2l-cli` returned 200 (the unrelated project).
 
 ## Three different names
 
 | Kind | Today | Where it matters |
 | --- | --- | --- |
-| Distribution name (the name on a package index; what `pip install` takes) | `d2l-cli` | `pyproject.toml` `[project] name`, wheel/sdist file names, `uv.lock` |
+| Distribution name (the name on a package index; what `pip install` takes) | `d2l-student-cli` (was `d2l-cli`) | `pyproject.toml` `[project] name`, wheel/sdist file names, `uv.lock` |
 | Import package (what Python code imports) | `d2l_cli` | `src/d2l_cli/`, every `import d2l_cli`, the entry point `d2l = d2l_cli:main` |
-| Executable (what a student types) | `d2l` | `[project.scripts]` |
+| Executable (what a student types) | `d2l`, and the identical alias `d2l-student` | `[project.scripts]` |
 | Credential-store service name | `d2l-student-cli` | already the public name; independent of all of the above |
 
 These can differ. The import package and the credential-store name need not change when the

@@ -48,3 +48,36 @@ def test_project_urls_and_license_metadata_are_present() -> None:
     assert project["requires-python"] == ">=3.11"
     for key in ("Homepage", "Repository", "Issues", "Changelog", "Security"):
         assert project["urls"][key].startswith("https://github.com/webswe/d2l-student-cli")
+
+
+# -- the approved distribution identity (d2l-student-cli) ------------------------------------
+
+
+def test_the_distribution_is_d2l_student_cli_with_the_unchanged_import_package() -> None:
+    assert PYPROJECT["project"]["name"] == "d2l-student-cli"
+    assert PYPROJECT["tool"]["uv"]["build-backend"]["module-name"] == "d2l_cli"
+    assert (ROOT / "src" / "d2l_cli" / "__init__.py").is_file()
+    assert not (ROOT / "src" / "d2l_student_cli").exists()
+    assert PYPROJECT["project"]["version"] == "0.1.0"  # the rename is not a release
+
+
+def test_the_lockfile_names_the_same_distribution() -> None:
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    ours = [p for p in lock["package"] if p.get("source", {}).get("editable") == "."]
+    assert [p["name"] for p in ours] == ["d2l-student-cli"]
+    assert not any(p["name"] == "d2l-cli" for p in lock["package"])
+
+
+def test_the_installed_distribution_and_version_lookup_use_the_new_name() -> None:
+    from importlib.metadata import version
+
+    from d2l_cli import app_version
+
+    assert version("d2l-student-cli") == PYPROJECT["project"]["version"]
+    assert app_version.installed_version() == version("d2l-student-cli")
+    assert app_version.installed_version() != "unknown"
+    assert app_version._KNOWN_DISTRIBUTIONS[0] == "d2l-student-cli"
+
+
+def test_both_executables_are_still_declared() -> None:
+    assert PYPROJECT["project"]["scripts"] == {"d2l": "d2l_cli:main", "d2l-student": "d2l_cli:main"}

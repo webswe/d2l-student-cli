@@ -240,7 +240,8 @@ expired session, missing keyring and offline cases; no secrets in stdout/stderr.
 
 ### Choose a unique distribution name and design release automation
 
-**Problem/value:** `d2l-cli` conflicts with an existing published distribution.
+**Problem/value:** `d2l-cli` conflicts with an existing published distribution. (The distribution is now
+named `d2l-student-cli`; the release-automation design remains open.)
 **Scope:** Select a distinct name, plan metadata migration and guarded release checks.
 **Out:** Renaming or publishing in this milestone; self-update execution.
 **Accept/test:** Name availability verified at release time, packaging metadata tests,

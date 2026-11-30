@@ -4,6 +4,9 @@
 extends [RELEASE_READINESS](RELEASE_READINESS.md), [RELEASING](RELEASING.md) and
 [DISTRIBUTION_NAMING](DISTRIBUTION_NAMING.md), and was checked against `main` at `3015095`.
 
+> **Update:** the rename described below has since been applied (owner-approved); the table and
+> checks below describe the pre-rename state. See [DISTRIBUTION_NAMING.md](DISTRIBUTION_NAMING.md).
+
 ## What was verified
 
 | Area | Finding |

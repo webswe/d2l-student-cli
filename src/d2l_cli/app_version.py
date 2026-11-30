@@ -11,9 +11,10 @@ from __future__ import annotations
 from importlib.metadata import PackageNotFoundError, distribution, packages_distributions
 
 _PACKAGE = "d2l_cli"
-# Names this application has been, or may be, distributed under. Order is irrelevant: ownership of
-# the console script decides.
-_KNOWN_DISTRIBUTIONS = ("d2l-cli", "d2l-student-cli")
+# Names this application is or was distributed under: the current name first, then the previous one
+# (an environment synced before the rename may still carry it). Ownership of the ``d2l_cli``
+# console script decides, so an unrelated project that uses ``d2l-cli`` is never reported.
+_KNOWN_DISTRIBUTIONS = ("d2l-student-cli", "d2l-cli")
 UNKNOWN = "unknown"
 
 
