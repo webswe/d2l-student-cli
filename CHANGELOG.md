@@ -5,6 +5,13 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Local display filters for the cross-course views: `--search`, `--source-status`,
+  `--items-per-course`, `assignments dashboard --limit` and `--sort name`. They never change
+  completeness, partial status or observed counts, and unfiltered JSON is unchanged.
+- `d2l snapshot compare OLD.json NEW.json`: offline, evidence-based comparison of two saved
+  snapshots ([docs/SNAPSHOT_COMPARE.md](docs/SNAPSHOT_COMPARE.md)).
+- `--output PATH` for `snapshot` and the cross-course views: exclusive creation of a new local
+  report file ([docs/REPORT_EXPORT.md](docs/REPORT_EXPORT.md)).
 - `content tree` text output is now an indented outline with `[file|module|other: <type>]`
   labels, `(empty module)` markers and explicit `--max-depth` / `--max-lines` bounds; its JSON is
   unchanged. Malformed `--course` / `--topic` ids now fail with exit 2 before any credential access.

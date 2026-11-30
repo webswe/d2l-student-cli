@@ -1,6 +1,10 @@
-# Explicit local report export: threat-reviewed design (not implemented)
+# Explicit local report export: threat-reviewed design
 
-Status: **proposal only.** No export command ships. `d2l snapshot --format
+> **Update:** an implementation of this design now exists on the feature branch that adds
+> `--output`; see [REPORT_EXPORT.md](REPORT_EXPORT.md) for what it does and where it
+> deliberately differs (JSON export is included). The text below is the original proposal.
+
+Status at the time of writing: **proposal only.** No export command shipped. `d2l snapshot --format
 markdown` writes to stdout; a student can redirect it with the shell
 (`d2l snapshot --format markdown > report.md`), which is the user's own explicit
 action and needs no application code. This document records what a built-in
