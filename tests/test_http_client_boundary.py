@@ -38,6 +38,9 @@ def test_public_api_exposes_only_get_and_lifecycle_methods() -> None:
         "get_bytes",
         "get_text_following_one_redirect",
         "close",
+        # read-only observability of the optional request budget; neither sends anything
+        "request_budget",
+        "request_count",
     }
 
 

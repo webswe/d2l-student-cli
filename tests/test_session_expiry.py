@@ -615,6 +615,9 @@ def test_public_client_surface_is_still_get_only() -> None:
         "get_bytes",
         "get_text_following_one_redirect",
         "close",
+        # read-only observability of the optional request budget; neither sends anything
+        "request_budget",
+        "request_count",
     }
     for verb in ("post", "put", "patch", "delete", "head", "request"):
         assert not hasattr(D2LHttpClient, verb)
