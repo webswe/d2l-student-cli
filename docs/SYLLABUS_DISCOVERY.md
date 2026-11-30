@@ -54,6 +54,24 @@ The TOC and file policies currently use the same bounded ranges, but are selecte
 for their respective routes. A `fetchable` candidate means the CLI can attempt the explicit
 file GET; it does not prove the tenant will accept the session or grant file permission.
 
+## Presentation and validation (text mode)
+
+* `find` prints the ranked rows on stdout exactly as before. Plain-language `note:` lines go to
+  **stderr** (never in `--json` mode): how many topics were listed, how many candidates are
+  downloadable, which one clearly leads (and the exact `fetch` command to run), and why other
+  candidates are not downloadable (`unsupported_file_type`: only PDF, `.docx` and plain text are
+  fetched; `not_a_file`: a link or quiz; `file_version_unsupported`; `looks_like_an_acknowledgement`).
+  An empty result adds the reminder that the contents listing can omit restricted items, so it does
+  not prove there is no syllabus. Notes use only counts and fixed codes, never provider text.
+* `--course` and `--topic` must be plain numeric ids; a malformed value exits `2` **before** the
+  configuration, credential store or network is touched.
+* The advisory `file_name` never uses a Windows reserved device name: a title that reduces to
+  `CON`, `NUL`, `COM1`, `LPT1`... (with or without a suffix) is prefixed `syllabus-`, because
+  `CON.pdf` still names the console on Windows. The CLI itself never writes the file.
+* Nothing is downloaded by `find`; `fetch` fetches exactly one explicitly named topic, there is no
+  bulk or background download, and the 8 MiB streamed bound and same-origin relative-path rules
+  below are unchanged.
+
 ## Safety bounds
 
 - Documents: PDF, Word `.docx` or UTF-8 plain text only, at most 8 MiB, enforced while streaming
