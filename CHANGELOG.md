@@ -5,7 +5,13 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
-No changes yet.
+- Course-selection errors now say what to do next (human-readable stderr text only; exit codes, JSON and
+  stdout are unchanged). An ambiguous query lists each candidate with its id, code, name and semester,
+  says how many more were cut, and asks for the numeric id or a more specific code or name; "not found"
+  and "inactive or inaccessible" point to `d2l courses list`. A non-numeric `--course` id on commands that
+  need the numeric id now says to find it with `d2l courses resolve "<name or code>"`.
+- Every `--course` option's help said "see 'd2l courses list'", whose text output has no id column; it now
+  points to `d2l courses resolve`. Root help states which commands work offline and which need a login.
 
 ## 0.1.0 (2026-11-30)
 
