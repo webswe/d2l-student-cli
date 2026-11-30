@@ -9,6 +9,9 @@ All notable user-visible changes are recorded here. The project follows the vers
   never sent). Adds an unwired offline harness and acceptance procedure for the first supervised validation
   target, `content_toc`, with a measured two-request ceiling ([docs/CONTENT_TOC_VALIDATION.md](docs/CONTENT_TOC_VALIDATION.md)).
   Evidence gains `unknown` status and `unexpected_error` response values.
+- Validation manifest hardening: a manifest can no longer drop completeness questions, redaction
+  requirements or baseline limitations (it could before). The discussions inventory entry now lists the
+  topics and posts routes as explicit exclusions, and a test ties every inventory route to provider source.
 
 - `scripts/acceptance_smoke.py` and an offline fictional student-workflow test; CI now runs the
   smoke against the installed wheel. Troubleshooting gains Windows-shell and saved-report privacy notes.

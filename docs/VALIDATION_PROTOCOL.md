@@ -35,6 +35,9 @@ conditions.
 Historical evidence is preserved, not reset to unknown, and offline-tested routes are not promoted.
 A manifest may only *narrow* the inventory: its evidence class must equal the inventory's, its
 side-effect risk may not be understated, and its request budget may not exceed the inventory default.
+A manifest also cannot *remove* caveats: it must keep every completeness question the inventory lists,
+all redaction requirements, and the baseline limitations (plus `excluded_routes_not_covered` where routes are
+excluded). It can add caveats. It has no field for routes or authorization at all, so it cannot widen either.
 
 Course resolution (local matching) and Academic Snapshot (a composition) add no route of their own:
 validate their constituents instead. Discussion-post retrieval is **never** part of an ordinary
