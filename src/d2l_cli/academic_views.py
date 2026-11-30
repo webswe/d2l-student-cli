@@ -558,7 +558,16 @@ def _render(payload: dict[str, Any], *, markdown: bool) -> str:
                 f"status: {esc(i['submission_status'])} | score: {esc(i['score'])}"
             )
         if not payload["items"]:
-            out.append("No assignments to show.")
+            failed = sum(1 for c in payload["courses"] if c["source"]["status"] != "success")
+            if failed:
+                # A failed read is not an empty course: never present it as "nothing found".
+                read = len(payload["courses"]) - failed
+                out.append(
+                    f"No assignments to show from the {read} course(s) that were read; "
+                    f"{failed} course(s) failed to read, so this is not a complete answer."
+                )
+            else:
+                out.append("No assignments to show.")
     elif kind == "announcements_overview":
         out.append(
             "Order: course id, then provider order. Timestamps are not available, so "

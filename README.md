@@ -456,7 +456,7 @@ that belongs to another site (see "What is stored, and what it is bound to" abov
 | No stored session, expired session, or an unexpected login redirect | Run `uv run d2l auth login`, complete SSO/MFA manually, then check `uv run d2l auth status`. |
 | Secure credential storage is unavailable | Run on Windows with Windows Credential Manager available. The CLI deliberately refuses plaintext or third-party fallback keyrings. |
 | The base URL is rejected | Use a plain HTTPS origin only, such as `https://learn.example.edu`; remove paths, query strings, fragments, and embedded credentials. |
-| A course identifier is rejected | Use the numeric `id` from `uv run d2l courses list --json`; names and codes are not accepted as identifiers. |
+| A course identifier is rejected | Use the numeric `id`: `uv run d2l courses resolve "<course name or code>"` prints it, as does `uv run d2l courses list --json`. Names and codes are not accepted as identifiers by commands that take `--course <id>`. |
 | Permission, provider-structure, content-type, or transport error | Confirm the network and session with `auth status`. Retry only after the underlying condition changes; these errors fail closed and are not empty-list results. |
 | An empty list is returned successfully | The provider returned no supported records for that scope. This is distinct from a retrieval failure. Review the accompanying completeness warning or JSON metadata before assuming the list is exhaustive. |
 
