@@ -5,6 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l validate inventory|preflight|report`: offline provider-validation planning. A versioned
+  inventory and manifest (closed vocabularies, fail-closed loading, default budget of one provider
+  read per target) and a closed, typed, redaction-by-construction compatibility-evidence model with
+  a tenant-scoped report. No login, network or live validation
+  ([docs/VALIDATION_PROTOCOL.md](docs/VALIDATION_PROTOCOL.md),
+  [docs/COMPATIBILITY_EVIDENCE.md](docs/COMPATIBILITY_EVIDENCE.md)).
 - Attachment safety hardening (no download capability added): same-origin references now refuse
   `..;` path-parameter segments, encoded control characters, `%uXXXX`, overlong UTF-8 and a third
   encoding layer; direct file names refuse bidi/format characters, `aux .pdf`-style reserved names,
