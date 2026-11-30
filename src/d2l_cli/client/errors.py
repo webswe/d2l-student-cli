@@ -68,6 +68,10 @@ class UnexpectedProviderError(D2LError):
     """
 
 
+class RequestBudgetExceededError(D2LError):
+    """A caller-imposed request budget was reached; no further request was sent."""
+
+
 class UnsafeRequestTargetError(D2LError):
     """A request target was rejected locally, before any network I/O.
 

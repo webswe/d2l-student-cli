@@ -39,6 +39,7 @@ from d2l_cli.client.errors import (
     NotAuthenticatedError,
     PermissionDeniedError,
     RateLimitedError,
+    RequestBudgetExceededError,
     TLSVerificationError,
     UnexpectedProviderError,
     UnsafeRequestTargetError,
@@ -184,7 +185,15 @@ class D2LHttpClient:
         *,
         auth_header_provider: AuthHeaderProvider | None = None,
         timeout_seconds: float = 15.0,
+        max_requests: int | None = None,
     ) -> None:
+        if max_requests is not None and (
+            type(max_requests) is not int or not 1 <= max_requests <= 100
+        ):
+            raise ValueError("max_requests must be an integer from 1 to 100")
+        # Optional hard ceiling on requests actually sent by this client instance (default: none).
+        self._max_requests = max_requests
+        self._requests_made = 0
         self._auth_header_provider = auth_header_provider
         base = _parse_base_url(base_url)  # raises InvalidBaseURLError
         self._origin = _origin_of(base)
@@ -203,6 +212,16 @@ class D2LHttpClient:
             # is pinned explicitly since this behavior is security-relevant.
             follow_redirects=False,
         )
+
+    @property
+    def request_budget(self) -> int | None:
+        """The enforced ceiling on requests sent, or ``None`` when unlimited."""
+        return self._max_requests
+
+    @property
+    def request_count(self) -> int:
+        """Requests actually sent by this instance (a refused request is not counted)."""
+        return self._requests_made
 
     def get(self, path: str, *, params: Mapping[str, str] | None = None) -> D2LResponse:
         """Issue a GET request and return a normalized JSON response.
@@ -377,6 +396,11 @@ class D2LHttpClient:
             tuple(sorted((params or {}).keys())),
             redact_headers(headers),
         )
+
+        if self._max_requests is not None and self._requests_made >= self._max_requests:
+            # Checked immediately before dispatch, so nothing is sent once the budget is spent.
+            raise RequestBudgetExceededError("request budget reached; no request was sent")
+        self._requests_made += 1
 
         try:
             response = self._client.send(request, stream=True)
