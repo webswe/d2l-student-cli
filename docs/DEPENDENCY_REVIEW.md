@@ -116,8 +116,8 @@ update.
   `uv run playwright install chromium` after the update (see [UPGRADING.md](UPGRADING.md)).
 * **A defect this exposed, fixed separately.** A browser that cannot start made `auth login` end
   in an uncaught Playwright exception whose text contains a local profile path. The change that makes
-  the missing-browser case common should not also make it a raw traceback; the fix is its own branch
-  (`fix/browser-launch-errors`), independent of both dependency pull requests.
+  the missing-browser case common should not also make it a raw traceback; the fix was its own pull request
+  (#34), independent of both dependency pull requests, and has since been merged.
 * **Ruff 0.17.4.** `ruff check` passes with the unchanged configuration. The whole-file formatter
   would reformat 24 files, the same number as under 0.16.8 on `main`; formatting is not enforced
   (see [DEVELOPMENT.md](DEVELOPMENT.md)) and nothing was reformatted.
@@ -151,8 +151,8 @@ machine and `uv` 0.11.32). That shows no embedded timestamps, absolute paths or 
 differences; it does not show cross-machine reproducibility, which CI's own double build covers for
 its runner.
 
-### Recommendation (owner decision)
+### Outcome
 
-Merge #2 and #3 as separate reviewed pull requests (either order; their locks combine without
-conflict), and merge the launch-error fix before or with #3, so the first Playwright update does not
-meet a raw traceback. Students must re-run the browser install after #3.
+The launch-error fix (#34), the runtime update (#3) and the development-tools update (#2) were merged
+into `main`, in that order, as separate reviewed pull requests. Students must re-run
+`uv run playwright install chromium` after the Playwright update.

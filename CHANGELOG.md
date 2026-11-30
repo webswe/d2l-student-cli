@@ -11,6 +11,9 @@ All notable user-visible changes are recorded here. The project follows the vers
   nothing), explicit README limits (read state, files, validation tooling, Playwright browser reinstall), and a
   dated dependency review. The acceptance smoke's scrubbed environment now keeps `SYSTEMDRIVE` and `WINDIR`,
   which Microsoft Store Python 3.12 needs to avoid creating a stray `%SystemDrive%` folder.
+- `auth login` now reports a browser that cannot start (for example missing Chromium binaries, which must be
+  reinstalled after a Playwright update) as a fixed `error:` with the `playwright install chromium` hint, instead
+  of an uncaught exception whose text could include a local profile path.
 
 - The Python distribution is now named `d2l-student-cli` (was `d2l-cli`, the name of an unrelated PyPI
   project). The import package `d2l_cli`, the `d2l` and `d2l-student` commands, the credential-store service
