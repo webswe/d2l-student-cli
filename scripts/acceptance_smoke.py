@@ -122,6 +122,11 @@ def main(argv: list[str] | None = None) -> int:
         new.write_text(json.dumps(_snapshot("2026-02-03T09:00:00")), encoding="utf-8")
         utf16 = work / "utf16.json"
         utf16.write_bytes(json.dumps(_snapshot("x")).encode("utf-16"))
+        evidence = work / "evidence.json"
+        evidence.write_text(
+            json.dumps({"schema_version": 1, "kind": "compatibility_evidence", "records": []}),
+            encoding="utf-8",
+        )
         before = sorted(p.name for p in work.iterdir())
 
         r = smoke.run("--version")
@@ -167,6 +172,47 @@ def main(argv: list[str] | None = None) -> int:
         smoke.check(
             "agent skill preview prints and writes nothing",
             r.returncode == 0 and len(r.stdout) > 100,
+        )
+        r = smoke.run("validate", "inventory", "--json")
+        try:
+            inventory = json.loads(r.stdout)
+        except ValueError:
+            inventory = {}
+        smoke.check(
+            "validate inventory lists 11 features and performs no verification",
+            r.returncode == 0
+            and len(inventory.get("entries", [])) == 11
+            and inventory.get("provider_verification") == "not_performed",
+        )
+        r = smoke.run("validate", "preflight", "--json")
+        try:
+            preflight = json.loads(r.stdout)
+        except ValueError:
+            preflight = {}
+        smoke.check(
+            "validate preflight assesses nothing and authorizes nothing",
+            r.returncode == 0
+            and preflight.get("provider_compatibility") == "not_assessed"
+            and preflight.get("live_validation_authorized") is False
+            and preflight.get("network_activity") == "none",
+        )
+        r = smoke.run("validate", "report", str(evidence), "--json")
+        try:
+            evidence_report = json.loads(r.stdout)
+        except ValueError:
+            evidence_report = {}
+        smoke.check(
+            "validate report summarizes evidence with no new claims",
+            r.returncode == 0
+            and evidence_report.get("kind") == "compatibility_report"
+            and all(
+                f["status"] == "no_new_evidence" for f in evidence_report.get("features", [{}])
+            ),
+        )
+        r = smoke.run("validate", "report", str(utf16), "--json")
+        smoke.check(
+            "validate report refuses UTF-16 evidence with a fixed code",
+            r.returncode != 0 and "unsupported_encoding_utf16" in r.stderr,
         )
         r = smoke.run("grades", "list")
         smoke.check("a missing --course is a usage error (exit 2)", r.returncode == 2)

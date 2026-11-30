@@ -5,6 +5,10 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Release-candidate audit, rename rehearsal and web-merge authorship checklist
+  ([docs/RELEASE_CANDIDATE_AUDIT.md](docs/RELEASE_CANDIDATE_AUDIT.md), [docs/MERGE_AUTHORSHIP.md](docs/MERGE_AUTHORSHIP.md));
+  the installed-wheel acceptance smoke now also exercises `d2l validate`.
+
 - `scripts/acceptance_smoke.py` and an offline fictional student-workflow test; CI now runs the
   smoke against the installed wheel. Troubleshooting gains Windows-shell and saved-report privacy notes.
 - `d2l validate inventory|preflight|report`: offline provider-validation planning. A versioned
