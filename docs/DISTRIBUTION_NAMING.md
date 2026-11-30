@@ -82,3 +82,30 @@ So after this change the remaining rename work is mechanical and low risk.
 
 It does not claim the name is reserved (only a first upload reserves it), does not evaluate any
 claim the other project might make over a name, and does not propose contacting its owner.
+
+## Rehearsal on current main (2026-11-30, scratch worktree; nothing committed or published)
+
+Availability re-checked 2026-11-30 against `https://pypi.org/pypi/<name>/json`: `d2l-student-cli`
+and `d2l-student` returned HTTP 404 (unregistered); `d2l-cli` returned 200 and is the other
+project (version 0.3.0, last upload 2026-09-24). A 404 reserves nothing; re-check on the day.
+
+Applied to a disposable checkout of `main` (`ec77849`): `[project] name = "d2l-student-cli"`,
+`[tool.uv.build-backend] module-name = "d2l_cli"`, and the `d2l-student` alias.
+
+| Check | Result |
+| --- | --- |
+| `uv lock` / `uv lock --check` | Replaces the `d2l-cli` entry with `d2l-student-cli`; check passes. |
+| `uv build` | Builds `d2l_student_cli-0.1.0` wheel and sdist (import package stays `d2l_cli`). |
+| `scripts/verify_dist.py` | `OK`, 150 entries. |
+| Clean-venv wheel install | Distribution `d2l-student-cli 0.1.0`; scripts `d2l` and `d2l-student` both `d2l_cli:main`; `--version` prints `d2l-cli 0.1.0` (product banner); diagnostics report `0.1.0`. |
+| Credential-store service | Still `d2l-student-cli`; stored sessions are unaffected. |
+| Agent instruction files | Contain no distribution name, so nothing to update. |
+| Offline suite | **3 tests failed** until made name-agnostic (two hard-coded `version("d2l-cli")`; the `verify_dist` fixture assumed module == distribution name). With the name-agnostic tests on branch `chore/distribution-preparation`, the renamed tree passes 2277 tests. |
+
+So a rename is now: edit `name`, add `module-name`, `uv lock`, update prose. The tests no longer need
+to change. The `d2l-student` alias is independent of the rename and ships in the same wheel either way.
+
+Still the owner's decisions: the distribution name, whether to publish at all, the first version
+number, and whether to keep documenting `d2l` next to the alias. `playwright` is a hard runtime
+dependency (used only by `auth login`); making it optional would shrink the install but changes the
+install experience and is deliberately not done here.
