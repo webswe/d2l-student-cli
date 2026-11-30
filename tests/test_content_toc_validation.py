@@ -295,3 +295,13 @@ def test_the_harness_is_not_wired_into_any_other_module() -> None:
         and "content_toc_validation" in p.read_text(encoding="utf-8")
     ]
     assert users == []
+
+
+def test_the_budget_accessors_are_read_only_properties_that_send_nothing() -> None:
+    assert isinstance(D2LHttpClient.request_budget, property)
+    assert isinstance(D2LHttpClient.request_count, property)
+    assert D2LHttpClient.request_budget.fset is None and D2LHttpClient.request_count.fset is None
+    with respx.mock() as router:
+        client = make_client()
+        assert (client.request_budget, client.request_count) == (2, 0)
+        assert len(router.calls) == 0
