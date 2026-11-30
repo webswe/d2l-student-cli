@@ -62,7 +62,7 @@ def safe_attachment_filename(
     stem = " ".join(kept.split()).strip(" .-_")[:MAX_FILENAME_STEM].strip(" .-_")
     if not stem:
         stem = default_stem
-    if _RESERVED_DEVICE.fullmatch(stem):
+    if _RESERVED_DEVICE.fullmatch(stem) or _RESERVED_STEM.fullmatch(stem):
         stem = f"{default_stem}-{stem}"
     name = f"{stem}.{ext}"
     try:
@@ -137,9 +137,20 @@ def relative_same_origin_path(url: str, *, origin: str) -> str:
     path = parts.path
     if not path.startswith("/") or path.startswith("//"):
         raise AttachmentError("cross_origin")
-    decoded = unquote(unquote(path))  # a doubly-encoded dot segment must not slip through
-    if any(segment in {".", ".."} for segment in re.split(r"[/\\]", decoded)):
+    if not path.isascii() or "%u" in path.lower():  # IIS-style %uXXXX and raw Unicode dots
         raise AttachmentError("cross_origin")
+    once = unquote(path)
+    decoded = unquote(once)  # a doubly-encoded dot segment must not slip through
+    if (
+        "�" in decoded  # overlong or invalid UTF-8 (for example ..%c0%af)
+        or any(unicodedata.category(ch) == "Cc" for ch in decoded)  # encoded NUL, CR, LF
+        or re.search(r"%[0-9a-fA-F]{2}", decoded)  # a third layer of encoding
+    ):
+        raise AttachmentError("cross_origin")
+    for segment in re.split(r"[/\\]", decoded):
+        # Servlet-style path parameters: "..;/" is a traversal segment on some servers.
+        if segment.split(";", 1)[0].strip() in {".", ".."}:
+            raise AttachmentError("cross_origin")
     return path + (f"?{parts.query}" if parts.query else "")
 
 
@@ -154,6 +165,26 @@ def _is_link(path: Path) -> bool:
     if getattr(info, "st_file_attributes", 0) & reparse:
         return getattr(info, "st_reparse_tag", 0) in _IO_REPARSE_TAGS
     return False
+
+
+MAX_FILENAME_CHARS = 100
+_RESERVED_STEM = re.compile(r"(?i)(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])")
+
+
+def _check_filename_extras(filename: str) -> None:
+    """Rules beyond ``_check_portable_name`` for names a caller passes in directly.
+
+    Bidi and other format characters (spoofing), controls, over-long names, and reserved Windows
+    device names even with trailing spaces or dots before the extension or with the superscript
+    digits Windows 11 also reserves.
+    """
+    if len(filename) > MAX_FILENAME_CHARS:
+        raise AttachmentError("name_not_portable")
+    if any(unicodedata.category(ch) in {"Cc", "Cf", "Zl", "Zp"} for ch in filename):
+        raise AttachmentError("name_not_portable")
+    stem = filename.split(".", 1)[0].rstrip(" .")
+    if _RESERVED_STEM.fullmatch(stem):
+        raise AttachmentError("name_not_portable")
 
 
 def write_stream_exclusively(
@@ -187,6 +218,7 @@ def write_stream_exclusively(
         _check_portable_name(filename)
     except ValueError:
         raise AttachmentError("name_not_portable") from None
+    _check_filename_extras(filename)
     if _is_link(directory):
         raise AttachmentError("directory_is_link")
     try:

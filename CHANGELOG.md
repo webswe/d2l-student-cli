@@ -5,6 +5,13 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Attachment safety hardening (no download capability added): same-origin references now refuse
+  `..;` path-parameter segments, encoded control characters, `%uXXXX`, overlong UTF-8 and a third
+  encoding layer; direct file names refuse bidi/format characters, `aux .pdf`-style reserved names,
+  `COM¹`-style superscript devices and over-long names. Adds an unwired, offline-only
+  download pipeline and the evidence gates for any future file command
+  ([docs/ATTACHMENT_READINESS.md](docs/ATTACHMENT_READINESS.md)).
+
 - Local display filters for the cross-course views: `--search`, `--source-status`,
   `--items-per-course`, `assignments dashboard --limit` and `--sort name`. They never change
   completeness, partial status or observed counts, and unfiltered JSON is unchanged.
