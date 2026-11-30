@@ -341,7 +341,10 @@ INVENTORY: tuple[InventoryEntry, ...] = (
     InventoryEntry(
         "discussions",
         ("/d2l/api/versions/", "/d2l/api/le/{version}/{course}/discussions/forums/"),
-        ("discussion posts routes (documented read-state risk)",),
+        (
+            "/d2l/api/le/{version}/{course}/discussions/forums/{forum}/topics/",
+            "/d2l/api/le/{version}/{course}/discussions/forums/{forum}/topics/{topic}/posts/",
+        ),
         "offline_verified",
         False,
         "documented LE discussions API",
@@ -384,13 +387,18 @@ def build_manifest() -> dict[str, Any]:
                 "side_effect_risk": entry.side_effect_risk,
                 "completeness_questions": list(entry.completeness_questions),
                 "redaction_requirements": list(REDACTION_REQUIREMENTS),
-                "limitations": [
-                    "tenant_scoped_evidence",
-                    "offline_tests_are_not_provider_evidence",
-                ],
+                "limitations": sorted(required_limitations(entry)),
             }
         )
     return {"schema_version": MANIFEST_SCHEMA_VERSION, "targets": targets}
+
+
+def required_limitations(entry: InventoryEntry) -> set[str]:
+    """Limitations a manifest must keep: it may add caveats but never remove one."""
+    required = {"tenant_scoped_evidence", "offline_tests_are_not_provider_evidence"}
+    if entry.excluded_routes:
+        required.add("excluded_routes_not_covered")
+    return required
 
 
 class ManifestError(Exception):
@@ -472,6 +480,14 @@ def validate_manifest(document: object) -> dict[str, Any]:
             reads <= entry.provider_reads and discovery <= entry.version_discovery_requests,
             "request_budget_exceeds_inventory",
         )
+        questions = _closed_list(raw["completeness_questions"], COMPLETENESS_QUESTIONS)
+        redactions = _closed_list(raw["redaction_requirements"], REDACTION_REQUIREMENTS)
+        limitations = _closed_list(raw["limitations"], LIMITATIONS)
+        # A manifest may only add caveats and redactions; removing one would widen what a result
+        # appears to establish or what may be retained.
+        _need(set(entry.completeness_questions) <= set(questions), "completeness_questions_dropped")
+        _need(set(REDACTION_REQUIREMENTS) <= set(redactions), "redaction_requirements_dropped")
+        _need(required_limitations(entry) <= set(limitations), "limitations_dropped")
         clean.append(
             {
                 "feature": feature,
@@ -482,13 +498,9 @@ def validate_manifest(document: object) -> dict[str, Any]:
                     "version_discovery_requests": discovery,
                 },
                 "side_effect_risk": raw["side_effect_risk"],
-                "completeness_questions": _closed_list(
-                    raw["completeness_questions"], COMPLETENESS_QUESTIONS
-                ),
-                "redaction_requirements": _closed_list(
-                    raw["redaction_requirements"], REDACTION_REQUIREMENTS
-                ),
-                "limitations": _closed_list(raw["limitations"], LIMITATIONS),
+                "completeness_questions": questions,
+                "redaction_requirements": redactions,
+                "limitations": limitations,
             }
         )
     return {"schema_version": MANIFEST_SCHEMA_VERSION, "targets": clean}
