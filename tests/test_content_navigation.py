@@ -117,15 +117,15 @@ def test_titles_are_sanitized_bounded_and_url_free() -> None:
     hostile = tree(
         module(
             "1",
-            "Mod\x1b]0;pwned\x07ule‮ https://evil.test/x?token=abc",
+            "Mod\x1b]0;pwned\x07ule\u202e https://evil.test/x?token=abc",
             None,
             topic("2", "A" * 1000, "1"),
             topic("3", "", "1"),
-            topic("4", "x", "1", "Weird\x1b[31m‮Type"),
+            topic("4", "x", "1", "Weird\x1b[31m\u202eType"),
         )
     )
     text = render_tree_text(hostile)
-    assert "\x1b" not in text and "\x07" not in text and "‮" not in text
+    assert "\x1b" not in text and "\x07" not in text and "\u202e" not in text
     assert "evil.test" not in text and "token=abc" not in text
     assert "(untitled)" in text and "A" * 201 not in text
     assert "[other: Weird" in text

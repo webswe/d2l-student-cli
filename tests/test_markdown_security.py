@@ -66,8 +66,8 @@ PAYLOADS = [
     "**bold** __bold__ *em* _em_ ~~del~~",
     "line one  \nhard break",
     "\\\nbackslash break",
-    "‮right-to-left‬",
-    "​zero‍width﻿",
+    "\u202eright-to-left\u202c",
+    "\u200bzero\u200dwidth\ufeff",
     "\x1b[31mred\x1b]0;title\x07",
     "tab\there\r\nCRLF",
     "{{template}} ${var} %s %(x)s {0}",
@@ -170,7 +170,7 @@ def test_hostile_provider_text_adds_no_structure_link_image_or_html(text: str) -
         assert not kinds & FORBIDDEN, (name, kinds & FORBIDDEN)
         assert block_shape(markdown) == block_shape(benign[name]), name
         assert "\x1b" not in markdown and "\x07" not in markdown
-        assert "‮" not in markdown and "​" not in markdown and "﻿" not in markdown
+        assert "\u202e" not in markdown and "\u200b" not in markdown and "\ufeff" not in markdown
 
 
 def test_baseline_reports_use_only_expected_structure() -> None:

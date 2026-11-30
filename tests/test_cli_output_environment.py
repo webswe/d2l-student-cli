@@ -130,12 +130,12 @@ def test_version_output_is_identical_with_and_without_styling(
 
 
 def test_terminal_sanitization_is_not_weakened_by_the_plain_output_policy() -> None:
-    hostile = "a\x1b]0;title\x07b\x1b[31mc\x9b2Jd‮e"
+    hostile = "a\x1b]0;title\x07b\x1b[31mc\x9b2Jd\u202ee"
     cleaned = sanitize_plain_text(hostile)
     assert ESC not in cleaned
     assert "\x07" not in cleaned
     assert "\x9b" not in cleaned
-    assert "‮" not in cleaned
+    assert "\u202e" not in cleaned
     assert cleaned.startswith("a") and "d" in cleaned
 
 

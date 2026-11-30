@@ -85,7 +85,7 @@ def test_calendar_falls_back_to_course_id() -> None:
         "BIO\x1b]8;;http://evil.example\x07link\x1b]8;;\x07",
         "BIO\r\n101\t\x00\x7f",
         "<img src=x onerror=alert(1)>",
-        "BIO‮101​⁦x",
+        "BIO\u202e101\u200b\u2066x",
         "́" * 50 + "X",
         "C" * 5000,
     ],
@@ -94,6 +94,6 @@ def test_hostile_calendar_labels_are_one_line_and_control_free(label: str) -> No
     line = cli._calendar_event_line(_event(label))
     assert line.count("\n") == 0 and "\r" not in line
     assert not any(ord(c) < 32 and c != "\t" for c in line)
-    assert "\x7f" not in line and "‮" not in line and "⁦" not in line
+    assert "\x7f" not in line and "\u202e" not in line and "\u2066" not in line
     assert "evil.example" not in line or "\x1b" not in line
     assert len(line) < 2000

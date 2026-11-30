@@ -5,6 +5,14 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Test-source hygiene: literal bidirectional-override, zero-width and control characters in 12 test files
+  were replaced by explicit escapes (each file's syntax tree was verified identical, and the suite result is
+  unchanged), and a guard test now fails if one reappears in `src`, `tests` or `scripts`. No runtime change.
+- Added a student-workflow scenario suite covering one and twenty courses, non-Latin names, empty and
+  partial reads, grade items without a displayed grade, announcements without timestamps, filters that match
+  nothing, snapshot comparison with a failed source, hostile Markdown, invalid export destinations, a closed
+  pipe, an expired session, request-budget exhaustion and agent JSON purity, plus a check that presentation
+  options (`--sort`, `--search`, `--limit`, `--format`, `--json`, ...) never change the provider reads.
 - Fixed: human-readable output no longer crashes with an uncaught `UnicodeEncodeError` traceback when stdout
   or stderr use a code page or pipe that cannot encode a character (for example the em dash in report
   headings, or non-Latin course names, on a legacy Windows code page). Unencodable characters now print as

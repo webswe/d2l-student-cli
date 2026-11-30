@@ -68,7 +68,7 @@ def test_accepts_new_relative_and_absolute_names(tmp_path: Path) -> None:
         ("report.json", "extension_mismatch"),  # markdown format
         ("bad\x00.md", "invalid_path"),
         ("bad\x1b[31m.md", "invalid_path"),
-        ("bad‮.md", "invalid_path"),
+        ("bad\u202e.md", "invalid_path"),
         ("missing-dir/report.md", "parent_missing"),
         ("x" * 300 + ".md", "invalid_path"),
         ("report.md:stream", "unsupported_path"),

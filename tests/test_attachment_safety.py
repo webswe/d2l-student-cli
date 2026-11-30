@@ -47,7 +47,7 @@ def code(call: object) -> str:
         ("trailing dots...", "trailing dots.pdf"),
         ("Física — Programa de curso", "Física Programa de curso.pdf"),
         ("日本語のシラバス", "日本語のシラバス.pdf"),
-        ("evil‮gnp.exe", "evilgnp.exe.pdf"),  # bidi override removed
+        ("evil\u202egnp.exe", "evilgnp.exe.pdf"),  # bidi override removed
         ("", "file.pdf"),
         ("...", "file.pdf"),
         ("###", "file.pdf"),

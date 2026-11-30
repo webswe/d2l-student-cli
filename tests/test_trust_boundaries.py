@@ -59,7 +59,7 @@ def test_accepted_origins_are_canonicalized(value: str, origin: str) -> None:
         "https://school_example.edu",
         "https://-school.example.edu",
         "https://%73chool.example.edu",
-        "https://scho​ol.example.edu",
+        "https://scho\u200bol.example.edu",
         "https://ＳＣＨＯＯＬ.example.edu",  # full-width letters
         "https://пример.example",  # non-ASCII host
         "https://[::1]/",

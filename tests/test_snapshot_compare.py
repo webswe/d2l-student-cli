@@ -280,10 +280,10 @@ def test_comparison_is_deterministic_and_order_independent() -> None:
 
 def test_values_are_sanitized_and_bounded() -> None:
     old = snapshot(course_entry(assignments=[assignment("1", "A")]))
-    nasty = "Name\x1b]0;x\x07‮" + "z" * 500
+    nasty = "Name\x1b]0;x\x07\u202e" + "z" * 500
     new = snapshot(course_entry(assignments=[assignment("1", nasty)]))
     out = json.dumps(compare_snapshots(old, new), ensure_ascii=False)
-    assert "\x1b" not in out and "‮" not in out and "\x07" not in out
+    assert "\x1b" not in out and "\u202e" not in out and "\x07" not in out
     assert "z" * 250 not in out
 
 
