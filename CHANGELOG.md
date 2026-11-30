@@ -5,6 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Release-candidate hardening: `docs/UPGRADING.md` (observed upgrade behavior for source checkouts, `uv tool`
+  and plain virtual environments), a first-release preparation sequence in `docs/RELEASING.md`,
+  `scripts/release_provenance.py` (artifact hashes, versions and tag/version agreement; writes and publishes
+  nothing), explicit README limits (read state, files, validation tooling, Playwright browser reinstall), and a
+  dated dependency review. The acceptance smoke's scrubbed environment now keeps `SYSTEMDRIVE` and `WINDIR`,
+  which Microsoft Store Python 3.12 needs to avoid creating a stray `%SystemDrive%` folder.
 - `auth login` now reports a browser that cannot start (for example missing Chromium binaries, which must be
   reinstalled after a Playwright update) as a fixed `error:` with the `playwright install chromium` hint, instead
   of an uncaught exception whose text could include a local profile path.

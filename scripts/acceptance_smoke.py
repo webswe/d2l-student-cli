@@ -70,10 +70,14 @@ def _snapshot(due: str) -> dict[str, object]:
     }
 
 
+# The few variables a Windows process needs to start. SYSTEMDRIVE and WINDIR matter: without
+# SYSTEMDRIVE the Microsoft Store build of Python creates a folder literally named "%SystemDrive%"
+# in the current directory. None of these carries a credential, a profile path or a user name.
+_KEEP = frozenset({"SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "PATH", "TEMP", "TMP"})
+
+
 def _env() -> dict[str, str]:
-    keep = {
-        k: v for k, v in os.environ.items() if k.upper() in {"SYSTEMROOT", "PATH", "TEMP", "TMP"}
-    }
+    keep = {k: v for k, v in os.environ.items() if k.upper() in _KEEP}
     keep["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
     keep["PYTHONIOENCODING"] = "utf-8"
     return keep

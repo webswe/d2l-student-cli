@@ -79,6 +79,34 @@ Before tagging, verify all of the following:
 5. The owner explicitly approves the final commit, tag, and any push or package
    publication as separate actions.
 
+## First-release preparation sequence (0.1.0)
+
+An ordered checklist for turning the current `main` into the first public release. Every step
+that changes the repository is a normal reviewed pull request; the last three need the owner.
+
+1. **Resolve open decisions**: the two Dependabot pull requests, the `--version` banner name (see
+   [RELEASE_CANDIDATE_AUDIT.md](RELEASE_CANDIDATE_AUDIT.md)), and the distribution-name check below.
+2. **Re-check the name** `d2l-student-cli` on the package index on the day of any upload; a 404 is
+   an observation, not a reservation.
+3. **Freeze**: `main` has green CI on its latest commit and no feature pull request is pending.
+4. **Fold the changelog**: `CHANGELOG.md` currently has an `Unreleased` section above a separate
+   `0.1.0 (release date pending)` heading. In one reviewed commit, merge the `Unreleased` entries
+   into the `0.1.0` section, state the known limitations (README "Other limits to know about"), and
+   replace `(release date pending)` with the date the owner approves. Do not change `version`
+   unless the owner chooses a different number.
+5. **Fresh-clone acceptance** at that exact commit, in a temporary directory: the offline checklist
+   above, `uv build`, `scripts/verify_dist.py`, and the installed-wheel check
+   (`scripts/acceptance_smoke.py`).
+6. **Reproducibility**: build twice into two directories and compare SHA-256 of both artifacts.
+7. **Provenance record**: run `python scripts/release_provenance.py <dist> --commit <sha> --tag vX.Y.Z`
+   and keep its JSON with the release notes (artifact hashes, versions, console scripts, the Python
+   that ran the check). It writes nothing and publishes nothing.
+8. **Owner only, each a separate approval**: the annotated tag on the verified commit (its name must
+   equal `v` plus the package version), a TestPyPI upload and check, the PyPI upload, and the GitHub
+   Release with the same verified artifacts.
+9. **After publication only**: change the README install instructions in the same step, keeping the
+   warning that `d2l-cli` is a different project.
+
 ## Release blockers vs. recommendations
 
 Blockers (do not release): failing required tests or CI on the release commit; a known
