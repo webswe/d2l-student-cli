@@ -6,6 +6,10 @@ Fails (exit 1) when the wheel or sdist is missing, carries a file that must neve
 (secrets, browser state, captures, tests, virtualenvs), lacks the console script, or has
 metadata that disagrees with pyproject.toml. When pyproject.toml declares a license expression,
 both artifacts must also carry the license file and the wheel metadata must state it.
+A content scan also fails the check when a shipped text file contains a concrete local user
+path (a Windows drive path under Users, /Users/<name> or /home/<name>) or an email address that
+is not a GitHub noreply or a reserved example domain, so a maintainer's machine or identity cannot
+leak into a published artifact. Placeholders such as <you> are allowed.
 Reads archives only; never extracts or runs them.
 """
 
@@ -27,13 +31,47 @@ FORBIDDEN = re.compile(
 )
 
 
+_PLACEHOLDER = (
+    r"(?:<[^>]*>|\{[^}]*\}|%[A-Za-z_]+%|\$[A-Za-z_]+|you|your[-_ ]?name|username|user|name"
+    r"|public|default|me|someone|alice|bob|student|example)"
+)
+# Drive-letter paths are case-insensitive on Windows; the POSIX forms are matched case-sensitively
+# so an API route such as /users/whoami is not mistaken for a home directory.
+USER_PATH = re.compile(
+    r"(?i:\b[a-z]:[\\/]+users[\\/]+|(?-i:/home/|/Users/))"
+    r"(?!(?i:" + _PLACEHOLDER + r")(?:[\\/\s\"'`)\]>.,;:]|$))[^\\/\s\"'`<>|)\]]+"
+)
+EMAIL = re.compile(r"\b[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b")
+ALLOWED_EMAIL = re.compile(
+    r"@(?:users\.noreply\.github\.com|(?:[\w-]+\.)*(?:example\.(?:com|org|net|edu)|invalid"
+    r"|test|localhost))$",
+    re.IGNORECASE,
+)
+
+
+def scan_text(name: str, text: str) -> list[str]:
+    """Problems for one shipped text file: concrete user paths and non-reserved email addresses."""
+    problems = [f"local user path in {name}" for _ in USER_PATH.finditer(text)]
+    problems += [
+        f"email address in {name}"
+        for match in EMAIL.finditer(text)
+        if not ALLOWED_EMAIL.search(match.group(0))
+    ]
+    return sorted(set(problems))
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__)
         return 2
     dist = Path(argv[1])
-    meta = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+    document = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+    meta = document["project"]
     name, version = meta["name"].replace("-", "_"), meta["version"]
+    # The import package may differ from the distribution name (a renamed distribution keeps
+    # its import package through [tool.uv.build-backend] module-name).
+    backend = document.get("tool", {}).get("uv", {}).get("build-backend", {})
+    module = backend.get("module-name", name)
     problems: list[str] = []
 
     wheels = sorted(dist.glob("*.whl"))
@@ -43,8 +81,11 @@ def main(argv: list[str]) -> int:
     else:
         with zipfile.ZipFile(wheels[0]) as zf:
             names = zf.namelist()
+            for member in names:
+                if not member.endswith("/"):
+                    problems += scan_text(member, zf.read(member).decode("utf-8", "ignore"))
             info = f"{name}-{version}.dist-info"
-            for required in (f"{info}/METADATA", f"{info}/entry_points.txt", f"{name}/cli.py"):
+            for required in (f"{info}/METADATA", f"{info}/entry_points.txt", f"{module}/cli.py"):
                 if required not in names:
                     problems.append(f"wheel missing {required}")
             if f"{info}/entry_points.txt" in names:
@@ -66,6 +107,11 @@ def main(argv: list[str]) -> int:
         with tarfile.open(sdists[0]) as tf:
             sdist_names = [m.name.split("/", 1)[1] for m in tf.getmembers() if "/" in m.name]
             names += sdist_names
+            for member in tf.getmembers():
+                extracted = tf.extractfile(member) if member.isfile() else None
+                if extracted is not None:
+                    text = extracted.read().decode("utf-8", "ignore")
+                    problems += scan_text(member.name.split("/", 1)[-1], text)
         if isinstance(meta.get("license"), str) and "LICENSE" not in sdist_names:
             problems.append("sdist does not contain the LICENSE file")
         problems += [f"forbidden file in distribution: {n}" for n in sorted(set(names))

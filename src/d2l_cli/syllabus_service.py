@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from dataclasses import replace
 
 from d2l_cli.client.errors import MalformedResponseError, ProviderEndpointChangedError
 from d2l_cli.docx_guard import DOCX_MEDIA_TYPE, ZIP_MAGIC, validate_docx
@@ -52,6 +53,8 @@ _MEDIA_TYPES = {"pdf": "application/pdf", "txt": "text/plain", "docx": DOCX_MEDI
 _OCTET_STREAM = "application/octet-stream"
 _NOT_READABLE = "document was neither a PDF, a Word document nor plain text"
 _NAME_UNSAFE_RE = re.compile(r"[^A-Za-z0-9._ -]+")
+# Names Windows treats as devices whatever their extension (CON.pdf is the console).
+_RESERVED_DEVICE_RE = re.compile(r"(?i)(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?")
 _MAX_NAME_CHARS = 80
 _TEXT_PROBE_BYTES = 4096
 
@@ -145,7 +148,10 @@ def _detect(content: bytes, declared: str) -> str:
 
 def _file_name(title: str, kind: str) -> str:
     stem = _NAME_UNSAFE_RE.sub("", title).strip(" .-_")[:_MAX_NAME_CHARS].strip(" .-_")
-    return f"{stem or 'syllabus'}.{kind}"
+    if not stem or _RESERVED_DEVICE_RE.fullmatch(stem):
+        # A reserved device name stays reserved with any extension, so never use one.
+        stem = f"syllabus-{stem}" if stem else "syllabus"
+    return f"{stem}.{kind}"
 
 
 class SyllabusService:
@@ -159,6 +165,22 @@ class SyllabusService:
                 "Course content service rejected mismatched course association"
             )
         candidates = rank_candidates(topics)
+        try:
+            self._provider.file_api_version()
+        except ProviderEndpointChangedError:
+            candidates = tuple(
+                replace(
+                    candidate,
+                    fetchable=False,
+                    reasons=tuple(
+                        reason for reason in candidate.reasons if reason != "downloadable_document"
+                    )
+                    + ("file_version_unsupported",),
+                )
+                if candidate.fetchable
+                else candidate
+                for candidate in candidates
+            )
         return SyllabusSearch(
             course_id=course_id,
             api_version=self._provider.api_version(),
@@ -184,5 +206,5 @@ class SyllabusService:
             media_type=_MEDIA_TYPES[kind],
             content=content,
             sha256=hashlib.sha256(content).hexdigest(),
-            api_version=self._provider.api_version(),
+            api_version=self._provider.file_api_version(),
         )

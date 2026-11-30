@@ -29,8 +29,10 @@ from __future__ import annotations
 
 import base64
 import json
-from collections.abc import Mapping
-from typing import Any, NoReturn
+from collections.abc import Callable, Mapping
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Annotated, Any, NoReturn
 
 import typer
 
@@ -39,6 +41,21 @@ from d2l_cli.academic_overview_service import (
     AcademicOverviewResult,
     AcademicOverviewService,
 )
+from d2l_cli.academic_views import (
+    DEFAULT_ITEMS_PER_COURSE,
+    MAX_DASHBOARD_LIMIT,
+    MAX_ITEMS_PER_COURSE,
+    ViewFilters,
+    announcements_overview_json,
+    assignments_dashboard_json,
+    grades_overview_json,
+    render_view_markdown,
+    render_view_text,
+    student_overview_json,
+    view_is_partial,
+    view_is_total_failure,
+)
+from d2l_cli.agent_skill import SKILL_TEXT, generate_skill
 from d2l_cli.announcement_sanitizer import sanitize_plain_text
 from d2l_cli.announcement_service import AnnouncementService
 from d2l_cli.assignment_overview_service import (
@@ -50,44 +67,117 @@ from d2l_cli.assignment_overview_service import (
 from d2l_cli.assignment_service import AssignmentService
 from d2l_cli.auth_service import AuthService, AuthState
 from d2l_cli.browser_auth import BrowserAuth
+from d2l_cli.calendar_service import (
+    CalendarService,
+    format_instant,
+    make_window,
+    upcoming_window,
+)
 from d2l_cli.client.errors import D2LError, SSOLoginFailedError
 from d2l_cli.client.http import D2LHttpClient
+from d2l_cli.compat_evidence import (
+    EvidenceError,
+    compatibility_report,
+    load_evidence,
+    render_report_text,
+)
 from d2l_cli.config import Config, load_config
+from d2l_cli.content_search import (
+    DEFAULT_SEARCH_LIMIT,
+    MAX_SEARCH_LIMIT,
+    SEARCH_KINDS,
+    content_search_json,
+    render_content_search_text,
+    search_content,
+)
+from d2l_cli.content_service import ContentService
+from d2l_cli.content_view import (
+    DEFAULT_MAX_LINES,
+    MAX_DEPTH_CEILING,
+    MAX_LINES_CEILING,
+    render_tree_text,
+)
+from d2l_cli.course_resolver import (
+    AmbiguousCourseError,
+    CourseResolutionError,
+    CourseResolver,
+    validate_course_query,
+)
 from d2l_cli.course_service import CourseService
 from d2l_cli.credentials import KeyringCredentialStore
+from d2l_cli.diagnostics import diagnostics_report, extended_diagnostics_report
+from d2l_cli.discussion_service import DiscussionService
 from d2l_cli.grade_service import GradeService
+from d2l_cli.markdown_report import render_snapshot_markdown
 from d2l_cli.models.announcement import Announcement
 from d2l_cli.models.assignment import Assignment
 from d2l_cli.models.assignment_completeness import (
     AssignmentCompleteness,
     AssignmentCompletenessStatus,
 )
+from d2l_cli.models.calendar import CalendarEvent, CalendarListing
+from d2l_cli.models.content import ContentNode
 from d2l_cli.models.course import Course
+from d2l_cli.models.discussion import (
+    DiscussionForum,
+    DiscussionPost,
+    DiscussionPosts,
+    DiscussionTopic,
+)
 from d2l_cli.models.grade import GradeItem
+from d2l_cli.models.quiz import AttemptListing, Quiz, QuizAttempt, QuizListing
 from d2l_cli.models.syllabus import SyllabusCandidate, SyllabusDocument, SyllabusSearch
 from d2l_cli.providers.brightspace_announcements import BrightspaceAnnouncementProvider
 from d2l_cli.providers.brightspace_assignments import BrightspaceAssignmentProvider
+from d2l_cli.providers.brightspace_calendar import BrightspaceCalendarProvider
 from d2l_cli.providers.brightspace_content import BrightspaceContentProvider
 from d2l_cli.providers.brightspace_courses import BrightspaceCourseProvider
+from d2l_cli.providers.brightspace_discussions import BrightspaceDiscussionProvider
 from d2l_cli.providers.brightspace_grades import BrightspaceGradeProvider
+from d2l_cli.providers.brightspace_quizzes import BrightspaceQuizProvider
+from d2l_cli.providers.valence_common import is_numeric_id
+from d2l_cli.quiz_service import QuizService
+from d2l_cli.report_export import ExportError, encode_report, publish_report, validate_destination
 from d2l_cli.session_store import SessionStore
+from d2l_cli.setup_guide import setup_text
+from d2l_cli.snapshot_compare import (
+    CompareInputError,
+    compare_snapshots,
+    load_snapshot_document,
+    render_comparison_text,
+)
+from d2l_cli.snapshot_service import SOURCES, Snapshot, SnapshotService
+from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
+from d2l_cli.text_search import validate_search_text
+from d2l_cli.validation_inventory import (
+    build_manifest,
+    inventory_document,
+    preflight_report,
+)
+
+_ROOT_EPILOG = (
+    "Getting started: d2l setup | d2l diagnostics | d2l auth login | d2l courses list\n\n"
+    "Examples: d2l overview | d2l snapshot --format markdown | "
+    "d2l assignments list --course <id> --json\n\n"
+    "Exit codes: 0 success (a partial result also exits 0 with a stderr warning), "
+    "1 error, 2 invalid usage. With --json, stdout carries only JSON; warnings and "
+    "errors go to stderr. Counts are observed records, not verified provider totals; "
+    "grades are never calculated."
+)
 
 app = typer.Typer(
     name="d2l",
     help="Personal, GET-only CLI for your own Brightspace/D2L account.",
+    epilog=_ROOT_EPILOG,
     no_args_is_help=True,
 )
 
 def _version_callback(value: bool) -> None:
     if value:
-        from importlib.metadata import PackageNotFoundError, version
+        from d2l_cli.app_version import installed_version
 
-        try:
-            installed = version("d2l-cli")
-        except PackageNotFoundError:
-            installed = "unknown"
-        typer.echo(f"d2l-cli {installed}")
+        typer.echo(f"d2l-cli {installed_version()}")
         raise typer.Exit(code=0)
 
 
@@ -121,8 +211,81 @@ app.add_typer(announcements_app, name="announcements")
 
 syllabus_app = typer.Typer(help="Find and fetch a course syllabus document (read-only).")
 app.add_typer(syllabus_app, name="syllabus")
+calendar_app = typer.Typer(help="Read your calendar events (read-only).")
+app.add_typer(calendar_app, name="calendar")
+quizzes_app = typer.Typer(help="Read quiz metadata and your own attempts (read-only).")
+app.add_typer(quizzes_app, name="quizzes")
+discussions_app = typer.Typer(help="Read discussion forums, topics and posts (read-only).")
+app.add_typer(discussions_app, name="discussions")
+content_app = typer.Typer(help="Read the course content hierarchy (no downloads).")
+app.add_typer(content_app, name="content")
+validate_app = typer.Typer(
+    help="Offline provider-validation planning (no login, no network, no live validation)."
+)
+app.add_typer(validate_app, name="validate")
+student_app = typer.Typer(help="Student-oriented summaries composed from existing reads.")
+app.add_typer(student_app, name="student")
+
+snapshot_app = typer.Typer(
+    help="Bounded academic snapshot (default), or offline comparison of two exports.",
+    invoke_without_command=True,
+)
+app.add_typer(snapshot_app, name="snapshot")
+
+agent_app = typer.Typer(help="Explicit local agent integration files.")
+agent_skill_app = typer.Typer(help="Portable agent instruction file.")
+agent_app.add_typer(agent_skill_app, name="skill")
+app.add_typer(agent_app, name="agent")
 
 _ANNOUNCEMENT_PREVIEW_CHARS = 120
+
+
+@app.command("diagnostics")
+def diagnostics(
+    json_output: bool = typer.Option(False, "--json", help="Emit local diagnostics as JSON."),
+    extended: bool = typer.Option(
+        False,
+        "--extended",
+        help="Emit schema version 2 with platform, config source and command groups.",
+    ),
+) -> None:
+    """Inspect local capabilities without credentials or provider requests."""
+    report = extended_diagnostics_report() if extended else diagnostics_report()
+    if json_output:
+        typer.echo(json.dumps(report))
+        return
+    typer.echo(f"D2L-CLI {report['application_version']} on Python {report['python_version']}")
+    typer.echo(f"Configuration valid: {str(report['configuration_valid']).lower()}")
+    if extended:
+        typer.echo(f"Platform: {report['platform']['system']} {report['platform']['machine']}")
+        typer.echo(f"Configuration source: {report['configuration_source']}")
+        typer.echo(f"Command groups: {', '.join(report['command_groups'])}")
+    typer.echo("Session presence: not checked; provider verification: not performed")
+    missing = [name for name, available in report["dependencies"].items() if not available]
+    if missing:
+        typer.echo(f"Missing local dependencies: {', '.join(missing)}")
+
+
+@agent_skill_app.command("generate")
+def agent_skill_generate(
+    output: Path | None = typer.Option(  # noqa: B008 - Typer options use argument defaults
+        None, "--output", help="New file directly in the current directory."
+    ),
+    preview: bool = typer.Option(False, "--preview", help="Print the template without writing."),
+) -> None:
+    """Generate portable agent guidance only when explicitly requested."""
+    if preview:
+        typer.echo(SKILL_TEXT, nl=False)
+        return
+    if output is None:
+        typer.echo("error: --output is required unless --preview is used", err=True)
+        raise typer.Exit(code=2)
+    try:
+        target = generate_skill(output, cwd=Path.cwd())
+    except (ValueError, OSError):
+        typer.echo("error: unsafe, existing, or unavailable output destination", err=True)
+        raise typer.Exit(code=1) from None
+    typer.echo(f"Created {target.name}")
 
 
 def _build_auth_service(config: Config) -> AuthService:
@@ -168,6 +331,26 @@ def _build_syllabus_service(config: Config, headers: Mapping[str, str]) -> Sylla
     return SyllabusService(BrightspaceContentProvider(client))
 
 
+def _build_content_service(config: Config, headers: Mapping[str, str]) -> ContentService:
+    client = D2LHttpClient(config.base_url, auth_header_provider=lambda: headers)
+    return ContentService(BrightspaceContentProvider(client))
+
+
+def _build_calendar_service(config: Config, headers: Mapping[str, str]) -> CalendarService:
+    client = D2LHttpClient(config.base_url, auth_header_provider=lambda: headers)
+    return CalendarService(BrightspaceCalendarProvider(client))
+
+
+def _build_quiz_service(config: Config, headers: Mapping[str, str]) -> QuizService:
+    client = D2LHttpClient(config.base_url, auth_header_provider=lambda: headers)
+    return QuizService(BrightspaceQuizProvider(client))
+
+
+def _build_discussion_service(config: Config, headers: Mapping[str, str]) -> DiscussionService:
+    client = D2LHttpClient(config.base_url, auth_header_provider=lambda: headers)
+    return DiscussionService(BrightspaceDiscussionProvider(client))
+
+
 def _build_assignment_overview_service(
     config: Config, headers: Mapping[str, str]
 ) -> AssignmentOverviewService:
@@ -194,6 +377,47 @@ def _build_academic_overview_service(
         GradeService(BrightspaceGradeProvider(client)),
         AnnouncementService(BrightspaceAnnouncementProvider(client)),
     )
+
+
+def _build_snapshot_service(config: Config, headers: Mapping[str, str]) -> SnapshotService:
+    client = D2LHttpClient(config.base_url, auth_header_provider=lambda: headers)
+    return SnapshotService(
+        CourseService(BrightspaceCourseProvider(client)),
+        AssignmentService(BrightspaceAssignmentProvider(client)),
+        GradeService(BrightspaceGradeProvider(client)),
+        AnnouncementService(BrightspaceAnnouncementProvider(client)),
+    )
+
+
+def _snapshot_to_json(snapshot: Snapshot) -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "generated_at": snapshot.generated_at,
+        "requested_sources": list(snapshot.requested_sources),
+        "successful_sources": list(snapshot.successful_sources),
+        "partial": snapshot.partial,
+        "service_calls": snapshot.service_calls,
+        "http_request_count": None,
+        "courses": [
+            {
+                "course": _course_to_json(entry.course),
+                "sources": {
+                    name: {
+                        "status": state.status,
+                        "completeness": state.completeness,
+                        "error_code": state.error_code,
+                        "observed_row_count": state.observed_row_count,
+                        "page_size_ceiling": state.page_size_ceiling,
+                    }
+                    for name, state in entry.sources.items()
+                },
+                "assignments": [_assignment_to_json(a) for a in entry.assignments],
+                "grade_items": [_grade_item_to_json(g) for g in entry.grade_items],
+                "announcements": [_announcement_to_json(n) for n in entry.announcements],
+            }
+            for entry in snapshot.courses
+        ],
+    }
 
 
 def _course_to_json(course: Course) -> dict[str, Any]:
@@ -411,6 +635,21 @@ def _load_cli_config() -> Config:
         _fail(json_output=False, message=str(exc))
 
 
+@app.command("setup")
+def setup(
+    base_url: str | None = typer.Option(
+        None, "--base-url", help="Validate this https origin and print how to configure it."
+    ),
+) -> None:
+    """First-run guidance. Offline: no network, no files written, no credentials."""
+    text, ok = setup_text(base_url)
+    if not ok:
+        typer.echo("error: base URL rejected", err=True)
+        typer.echo(text, nl=False)
+        raise typer.Exit(code=2)
+    typer.echo(text, nl=False)
+
+
 @auth_app.command("login")
 def auth_login() -> None:
     """Launch an isolated browser to complete SSO/MFA and store the resulting session securely,
@@ -600,6 +839,198 @@ def assignments_overview(
             f"{_terminal_text(item.course.name)}\t"
             f"{_terminal_text(item.assignment.name)}\t{due}"
         )
+
+
+def _preflight_output(output: Path | None, report_format: str) -> Path | None:
+    """Validate an explicit --output before credentials or the network are touched."""
+    if output is None:
+        return None
+    try:
+        return validate_destination(output, cwd=Path.cwd(), report_format=report_format)
+    except ExportError as exc:
+        _usage_error(f"--output rejected ({exc.code})")
+
+
+def _emit_report(body: str, *, destination: Path | None) -> None:
+    """Print the report, or publish it exclusively to the validated destination."""
+    if destination is None:
+        typer.echo(body, nl=False)
+        return
+    try:
+        data = encode_report(body)
+        publish_report(destination, data)
+    except ExportError as exc:
+        _fail(json_output=False, message=f"report was not written ({exc.code})")
+    typer.echo(f"Wrote {len(data)} bytes to {_terminal_text(destination.name)}", err=True)
+    typer.echo(
+        "note: this file contains academic records; store and share it accordingly. "
+        "On Windows its permissions are inherited from the folder.",
+        err=True,
+    )
+
+
+@snapshot_app.callback(invoke_without_command=True)
+def academic_snapshot(
+    ctx: typer.Context,
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON snapshot."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    source: str = typer.Option(
+        ",".join(SOURCES),
+        "--sources",
+        help="Comma-separated sources: assignments,grades,announcements.",
+    ),
+    max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
+    all_courses: bool = typer.Option(False, "--all-courses"),
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            help="Write the report to a NEW local file (never overwrites; .json/.md/.txt).",
+        ),
+    ] = None,
+) -> None:
+    """Read a bounded academic snapshot from existing course-scoped services."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        typer.echo(
+            "error: --format accepts text or markdown and cannot be combined with --json",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    selected = tuple(part.strip() for part in source.split(","))
+    if (
+        not selected
+        or len(set(selected)) != len(selected)
+        or any(s not in SOURCES for s in selected)
+    ):
+        typer.echo("error: --sources requires unique supported sources", err=True)
+        raise typer.Exit(code=2)
+    if not 1 <= max_courses <= 20:
+        typer.echo("error: --max-courses must be between 1 and 20", err=True)
+        raise typer.Exit(code=2)
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    config = _load_cli_config()
+    try:
+        headers = _build_auth_service(config).header_provider()
+        result = _build_snapshot_service(config, headers).get_snapshot(
+            sources=selected, active_only=not all_courses, max_courses=max_courses
+        )
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    except ValueError:
+        _fail(json_output=json_output, message="snapshot scope or normalized data is invalid")
+
+    successes = sum(
+        entry.sources[name].status == "success"
+        for entry in result.courses
+        for name in result.requested_sources
+    )
+    total_failure = result.partial and successes == 0
+    if json_output:
+        body = json.dumps(_snapshot_to_json(result)) + "\n"
+    elif output_format == "markdown":
+        body = render_snapshot_markdown(result)
+    else:
+        lines = [
+            f"Snapshot: {len(result.courses)} course(s), "
+            f"{successes} successful source read(s), partial={str(result.partial).lower()}"
+        ]
+        for entry in result.courses:
+            lines.append(f"  {_terminal_text(entry.course.code)}:")
+            for name, count in (
+                ("assignments", len(entry.assignments)),
+                ("grades", len(entry.grade_items)),
+                ("announcements", len(entry.announcements)),
+            ):
+                state = entry.sources[name]
+                detail = f"{count} returned" if state.status == "success" else state.status
+                lines.append(f"    {name}: {detail}")
+        body = "\n".join(lines) + "\n"
+    if destination is not None and total_failure:
+        _fail(json_output=json_output, message="no report written: every requested read failed")
+    _emit_report(body, destination=destination)
+    if result.partial:
+        typer.echo("warning: snapshot contains failed sources; inspect source statuses", err=True)
+    if total_failure:
+        raise typer.Exit(code=1)
+
+
+@snapshot_app.command("compare")
+def snapshot_compare_command(
+    old: Annotated[Path, typer.Argument(help="Earlier `snapshot --json` export.")],
+    new: Annotated[Path, typer.Argument(help="Later `snapshot --json` export.")],
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned comparison JSON."),
+) -> None:
+    """Compare two saved snapshot JSON files offline (no login, no network, no writes)."""
+    try:
+        old_doc = load_snapshot_document(old)
+        new_doc = load_snapshot_document(new)
+        result = compare_snapshots(old_doc, new_doc)
+    except CompareInputError as exc:
+        # Fixed codes only: never the path, file contents, or a parser message.
+        _fail(json_output=json_output, message=f"cannot compare: {exc.code}")
+    if json_output:
+        typer.echo(json.dumps(result))
+    else:
+        typer.echo(render_comparison_text(result), nl=False)
+
+
+@validate_app.command("inventory")
+def validate_inventory(
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned inventory JSON."),
+    manifest: bool = typer.Option(
+        False, "--manifest", help="Emit the default validation manifest instead."
+    ),
+) -> None:
+    """Print the offline validation inventory (what a later, authorized check would need)."""
+    document = build_manifest() if manifest else inventory_document()
+    if json_output or manifest:
+        typer.echo(json.dumps(document))
+        return
+    typer.echo("Validation inventory (offline; no provider verification performed)")
+    for entry in document["entries"]:
+        budget = entry["request_budget"]
+        typer.echo(
+            f"- {entry['feature']}: {entry['evidence_class']}; reads {budget['provider_reads']}"
+            f" + discovery {budget['version_discovery_requests']}; "
+            f"side-effect risk {entry['side_effect_risk']}; "
+            f"ordinary batch {'yes' if entry['ordinary_batch_eligible'] else 'NO'}"
+        )
+
+
+@validate_app.command("preflight")
+def validate_preflight(
+    manifest: Annotated[
+        Path | None, typer.Option("--manifest", help="Optional explicit manifest file to check.")
+    ] = None,
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned preflight JSON."),
+) -> None:
+    """Offline preflight: no login, no network, no config, no compatibility verdict."""
+    report = preflight_report(manifest)
+    if json_output:
+        typer.echo(json.dumps(report))
+    else:
+        typer.echo("Validation preflight (offline)")
+        typer.echo(f"  provider compatibility: {report['provider_compatibility']}")
+        typer.echo(f"  live validation authorized: {report['live_validation_authorized']}")
+        typer.echo(f"  manifest: {report['manifest']['status']}")
+    if report["manifest"]["status"] == "invalid":
+        typer.echo(f"error: manifest rejected ({report['manifest']['error_code']})", err=True)
+        raise typer.Exit(code=1)
+
+
+@validate_app.command("report")
+def validate_report(
+    evidence: Annotated[Path, typer.Argument(help="Explicit compatibility-evidence JSON file.")],
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned report JSON."),
+) -> None:
+    """Summarize recorded, redacted compatibility evidence offline (writes nothing)."""
+    try:
+        report = compatibility_report(load_evidence(evidence))
+    except EvidenceError as exc:
+        _fail(json_output=json_output, message=f"cannot read evidence: {exc.code}")
+    typer.echo(json.dumps(report) if json_output else render_report_text(report), nl=json_output)
 
 
 @app.command("overview")
@@ -947,6 +1378,7 @@ def syllabus_find(
     ``{"syllabus_search": {...}}``; ``recommended_topic_id`` is set only when exactly one
     downloadable candidate clearly leads, otherwise it is null and the caller chooses.
     """
+    _require_numeric_id(course_id, "--course")
     config = _load_cli_config()
     auth = _build_auth_service(config)
     try:
@@ -965,13 +1397,14 @@ def syllabus_find(
         return
     if not search.candidates:
         typer.echo("No syllabus candidates found in this course's contents.")
-        return
     for candidate in search.candidates:
         marker = "*" if candidate.topic.topic_id == search.recommended_topic_id else " "
         typer.echo(
             f"{marker} {candidate.topic.topic_id}	{_terminal_text(candidate.topic.title)}"
             f"	{candidate.score}	{','.join(candidate.reasons)}"
         )
+    for note in syllabus_find_notes(search):
+        typer.echo(f"note: {note}", err=True)
 
 
 @syllabus_app.command("fetch")
@@ -992,6 +1425,8 @@ def syllabus_fetch(
     if not json_output:
         typer.echo("error: 'syllabus fetch' requires --json", err=True)
         raise typer.Exit(code=2)
+    _require_numeric_id(course_id, "--course")
+    _require_numeric_id(topic_id, "--topic")
     config = _load_cli_config()
     auth = _build_auth_service(config)
     try:
@@ -1005,6 +1440,987 @@ def syllabus_fetch(
     except D2LError as exc:
         _fail(json_output=json_output, message=str(exc))
     typer.echo(json.dumps(_syllabus_document_to_json(document)))
+
+
+def _calendar_instant(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _event_to_json(event: CalendarEvent) -> dict[str, Any]:
+    entity = event.associated_entity
+    return {
+        "event_id": event.event_id,
+        "course_id": event.course_id,
+        "course_name": event.course_name,
+        "course_code": event.course_code,
+        "title": event.title,
+        "description": event.description,
+        "all_day": event.all_day,
+        "start_utc": event.start_utc,
+        "end_utc": event.end_utc,
+        "start_day": event.start_day,
+        "end_day": event.end_day,
+        "recurring": event.recurring,
+        "occurrence_id": event.occurrence_id,
+        "occurrences_expanded": event.occurrences_expanded,
+        "event_type": event.event_type,
+        "associated_entity": (
+            None
+            if entity is None
+            else {"type": entity.entity_type, "id": entity.entity_id}
+        ),
+        "view_reference": event.view_reference,
+    }
+
+
+def _calendar_listing_to_json(listing: CalendarListing, *, course_id: str | None) -> dict[str, Any]:
+    body: dict[str, Any] = {}
+    if course_id is not None:
+        body["course_id"] = course_id
+    body.update(
+        {
+            "window": {
+                "start": _calendar_instant(listing.window.start),
+                "end": _calendar_instant(listing.window.end),
+            },
+            "complete": listing.complete,
+            "incomplete_reasons": list(listing.incomplete_reasons),
+            "recurrence": {
+                "mode": listing.recurrence_mode,
+                "unexpanded_recurring_events": listing.unexpanded_recurring,
+                "occurrence_route_fallback_courses": list(listing.occurrence_fallback_courses),
+            },
+            "courses_requested": listing.courses_requested,
+            "courses_failed": [
+                {"course_id": failure.course_id, "reason": failure.reason}
+                for failure in listing.courses_failed
+            ],
+            "truncated_courses": list(listing.truncated_courses),
+            "duplicates_dropped": listing.duplicates_dropped,
+            "events": [_event_to_json(event) for event in listing.events],
+        }
+    )
+    return {"calendar": body}
+
+
+def _utc_now() -> datetime:
+    """The current UTC time; a single seam so tests inject a fixed clock."""
+    return datetime.now(UTC)
+
+
+def _warn_calendar_incomplete(listing: CalendarListing) -> None:
+    if listing.unexpanded_recurring:
+        typer.echo(
+            f"warning: {listing.unexpanded_recurring} recurring event(s) are shown only as "
+            "series definitions; their occurrences were not retrieved, so this schedule is "
+            "incomplete.",
+            err=True,
+        )
+    for failure in listing.courses_failed:
+        typer.echo(
+            f"warning: calendar for course {failure.course_id} could not be read "
+            f"({failure.reason}); results are incomplete.",
+            err=True,
+        )
+    for course_id in listing.truncated_courses:
+        typer.echo(
+            f"warning: course {course_id} has more calendar events than were returned; "
+            "further pages are not followed, so results are incomplete.",
+            err=True,
+        )
+
+
+def _parse_calendar_date(value: str | None, option: str) -> date | None:
+    if value is None:
+        return None
+    if len(value) != 10 or value[4] != "-" or value[7] != "-":
+        raise ValueError(f"{option} must be a date written YYYY-MM-DD")
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError(f"{option} must be a real calendar date written YYYY-MM-DD") from None
+
+
+def _bounded_terminal_text(value: str, limit: int) -> str:
+    """Terminal-safe single-line text, truncated so one provider field cannot flood output."""
+    text = _terminal_text(value)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _calendar_event_line(event: CalendarEvent) -> str:
+    label = event.course_code or event.course_id
+    if event.all_day:
+        assert event.start_day is not None
+        when = f"{event.start_day} (all day)"
+    else:
+        assert event.start_utc is not None
+        when = format_instant(event.start_utc)
+        if event.end_utc is not None:
+            when = f"{when} to {format_instant(event.end_utc)}"
+    flags = " [recurring]" if event.recurring else ""
+    return (
+        f"{when}\t{_bounded_terminal_text(label, 80)}\t"
+        f"{_bounded_terminal_text(event.title, 300)}{flags}"
+    )
+
+
+def _print_calendar(listing: CalendarListing) -> None:
+    _warn_calendar_incomplete(listing)
+    if not listing.events:
+        typer.echo("No calendar events found in this window.")
+        if not listing.complete:
+            typer.echo("(Some calendars could not be read, so this is not a complete answer.)")
+        return
+    for event in listing.events:
+        typer.echo(_calendar_event_line(event))
+
+
+@calendar_app.command("list")
+def calendar_list(
+    course_id: str = typer.Option(
+        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+    ),
+    start: str | None = typer.Option(
+        None, "--from", help="First day of the window, YYYY-MM-DD (UTC). Default: today."
+    ),
+    end: str | None = typer.Option(
+        None, "--to", help="Day after the window's last day, YYYY-MM-DD (UTC, exclusive)."
+    ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit machine-readable JSON only (to stdout)."
+    ),
+) -> None:
+    """List your calendar events for one course in a bounded UTC window.
+
+    The window is ``[--from, --to)``; with neither option it is the next 30 days. Timed events
+    are shown in your computer's local time in text mode and as UTC in JSON. All-day events are
+    calendar days. Recurring events are expanded when the documented occurrence route is usable;
+    otherwise series definitions are marked incomplete.
+    """
+    config = _load_cli_config()
+    auth = _build_auth_service(config)
+    try:
+        window = make_window(
+            _parse_calendar_date(start, "--from"),
+            _parse_calendar_date(end, "--to"),
+            now=_utc_now(),
+        )
+    except ValueError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    try:
+        headers = auth.header_provider()
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    try:
+        listing = _build_calendar_service(config, headers).for_course(course_id, window)
+    except ValueError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+
+    if json_output:
+        _warn_calendar_incomplete(listing)
+        typer.echo(json.dumps(_calendar_listing_to_json(listing, course_id=course_id)))
+        return
+    _print_calendar(listing)
+
+
+@calendar_app.command("upcoming")
+def calendar_upcoming(
+    days: int = typer.Option(
+        14, "--days", help="Look ahead this many elapsed 24-hour periods from now (1-366)."
+    ),
+    all_courses: bool = typer.Option(
+        False, "--all-courses", help="Include inactive accessible courses."
+    ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit machine-readable JSON only (to stdout)."
+    ),
+) -> None:
+    """List upcoming calendar events across your active accessible courses.
+
+    One calendar request is made per selected course. A course that cannot be read is named in
+    the output and the result is marked incomplete; if every course fails the command fails.
+    """
+    config = _load_cli_config()
+    auth = _build_auth_service(config)
+    try:
+        window = upcoming_window(days, now=_utc_now())
+    except ValueError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    try:
+        headers = auth.header_provider()
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    try:
+        courses = _build_course_service(config, headers).list_courses()
+        selected = [
+            course
+            for course in courses
+            if course.can_access and (all_courses or course.is_active)
+        ]
+        listing = _build_calendar_service(config, headers).across(selected, window)
+    except ValueError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+
+    if json_output:
+        _warn_calendar_incomplete(listing)
+        typer.echo(json.dumps(_calendar_listing_to_json(listing, course_id=None)))
+        return
+    _print_calendar(listing)
+
+
+def _quiz_to_json(quiz: Quiz) -> dict[str, Any]:
+    return {
+        "quiz_id": quiz.quiz_id,
+        "course_id": quiz.course_id,
+        "name": quiz.name,
+        "description": quiz.description,
+        "active": quiz.active,
+        "start_date": quiz.start_date,
+        "end_date": quiz.end_date,
+        "due_date": quiz.due_date,
+        "time_limit_minutes": quiz.time_limit_minutes,
+        "time_limit_enforced": quiz.time_limit_enforced,
+        "attempts_allowed": quiz.attempts_allowed,
+        "attempts_unlimited": quiz.attempts_unlimited,
+    }
+
+
+def _quiz_attempt_to_json(attempt: QuizAttempt) -> dict[str, Any]:
+    return {
+        "attempt_id": attempt.attempt_id,
+        "quiz_id": attempt.quiz_id,
+        "attempt_number": attempt.attempt_number,
+        "started": attempt.started,
+        "completed": attempt.completed,
+        "status": attempt.status.value,
+        "attempt_completed": attempt.attempt_completed,
+        "feedback_published": attempt.feedback_published,
+        # Release of the numeric score is not documented, so it is never shown: null = not
+        # established (not zero, not withheld by the instructor).
+        "score_released": None,
+        "score": None,
+    }
+
+
+def _quiz_attempts_to_json(listing: AttemptListing) -> dict[str, Any]:
+    return {
+        "quiz_attempts": {
+            "course_id": listing.course_id,
+            "quiz_id": listing.quiz_id,
+            "complete": listing.complete,
+            "attempts_returned": len(listing.attempts),
+            "attempts": [_quiz_attempt_to_json(attempt) for attempt in listing.attempts],
+        }
+    }
+
+
+def _warn_quiz_listing(listing: QuizListing) -> None:
+    if listing.has_more:
+        typer.echo(
+            "warning: the provider reported more quizzes than were returned; further pages "
+            "are not followed, so this list is incomplete.",
+            err=True,
+        )
+    if not listing.quizzes:
+        typer.echo(
+            "warning: no quizzes were returned. Brightspace lists only quizzes your role may "
+            "view, so this does not prove the course has none.",
+            err=True,
+        )
+
+
+@quizzes_app.command("list")
+def quizzes_list(
+    course_id: str = typer.Option(
+        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+    ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit machine-readable JSON only (to stdout)."
+    ),
+) -> None:
+    """List the quizzes Brightspace shows you for one course (metadata only).
+
+    Dates are UTC; ``null`` means the provider did not report a value. Quiz questions, answers
+    and feedback are never requested. An empty list is not proof that a course has no quizzes.
+    """
+    config = _load_cli_config()
+    auth = _build_auth_service(config)
+    try:
+        headers = auth.header_provider()
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    try:
+        listing = _build_quiz_service(config, headers).list_quizzes(course_id)
+    except ValueError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+
+    _warn_quiz_listing(listing)
+    if json_output:
+        payload = {
+            "quizzes": {
+                "course_id": course_id,
+                "complete": listing.complete,
+                "quizzes": [_quiz_to_json(quiz) for quiz in listing.quizzes],
+            }
+        }
+        typer.echo(json.dumps(payload))
+        return
+    for quiz in listing.quizzes:
+        due = quiz.due_date or "-"
+        if quiz.attempts_unlimited:
+            attempts = "unlimited"
+        else:
+            attempts = "-" if quiz.attempts_allowed is None else str(quiz.attempts_allowed)
+        limit = "-" if quiz.time_limit_minutes is None else f"{quiz.time_limit_minutes}m"
+        typer.echo(
+            f"{quiz.quiz_id}\t{_terminal_text(quiz.name)}\tdue {due}"
+            f"\tattempts {attempts}\tlimit {limit}"
+        )
+
+
+@quizzes_app.command("attempts")
+def quizzes_attempts(
+    course_id: str = typer.Option(
+        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+    ),
+    quiz_id: str = typer.Option(..., "--quiz", help="Quiz id from 'd2l quizzes list'."),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit machine-readable JSON only (to stdout)."
+    ),
+) -> None:
+    """Show your own attempt summaries for one quiz (experimental).
+
+    Your identity is verified first (``whoami``); attempts are then requested for that user id
+    only, and every returned record must carry it, or nothing is shown and the command fails. No
+    fallback to an unfiltered request exists. ``feedback_published`` is the provider's flag that
+    feedback is visible to you; the numeric score is never shown because its release rule is
+    undocumented. No feedback, questions or answers are requested. "No attempts returned" does not
+    prove the quiz was never attempted.
+    """
+    config = _load_cli_config()
+    auth = _build_auth_service(config)
+    try:
+        headers = auth.header_provider()
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    try:
+        listing = _build_quiz_service(config, headers).list_attempts(course_id, quiz_id)
+    except ValueError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+
+    if listing.has_more:
+        typer.echo(
+            "warning: the provider reported more attempts than were returned; further pages "
+            "are not followed, so this list is incomplete.",
+            err=True,
+        )
+    if not listing.attempts:
+        typer.echo(
+            "warning: no attempts were returned. That does not prove the quiz was not attempted; "
+            "the provider may withhold attempts from your role.",
+            err=True,
+        )
+    if json_output:
+        typer.echo(json.dumps(_quiz_attempts_to_json(listing)))
+        return
+    for attempt in listing.attempts:
+        number = "-" if attempt.attempt_number is None else str(attempt.attempt_number)
+        feedback = {True: "yes", False: "no", None: "unknown"}[attempt.feedback_published]
+        typer.echo(
+            f"attempt {number}\t{attempt.status.value}\tstarted {attempt.started or '-'}"
+            f"\tcompleted {attempt.completed or '-'}\tfeedback published {feedback}"
+            "\tscore not shown"
+        )
+
+
+def _forum_to_json(forum: DiscussionForum) -> dict[str, Any]:
+    return {
+        "forum_id": forum.forum_id,
+        "course_id": forum.course_id,
+        "name": forum.name,
+        "description": forum.description,
+    }
+
+
+def _topic_to_json(topic: DiscussionTopic) -> dict[str, Any]:
+    return {
+        "topic_id": topic.topic_id,
+        "forum_id": topic.forum_id,
+        "course_id": topic.course_id,
+        "name": topic.name,
+        "description": topic.description,
+    }
+
+
+def _post_to_json(post: DiscussionPost, *, present: frozenset[str]) -> dict[str, Any]:
+    return {
+        "post_id": post.post_id,
+        "course_id": post.course_id,
+        "forum_id": post.forum_id,
+        "topic_id": post.topic_id,
+        "thread_id": post.thread_id,
+        "parent_post_id": post.parent_post_id,
+        # Whether the parent is among the posts returned; null for a thread's first post.
+        "parent_in_results": (
+            None if post.parent_post_id is None else post.parent_post_id in present
+        ),
+        "author": post.author,
+        "anonymous": post.anonymous,
+        "subject": post.subject,
+        "body": post.body,
+        "body_truncated": post.body_truncated,
+        "posted": post.posted,
+        "edited": post.edited,
+        "deleted": post.deleted,
+        "requires_approval": post.requires_approval,
+        "reply_count": post.reply_count,
+    }
+
+
+def _discussion_posts_to_json(result: DiscussionPosts) -> dict[str, Any]:
+    present = frozenset(post.post_id for post in result.posts)
+    return {
+        "discussion_posts": {
+            "course_id": result.course_id,
+            "forum_id": result.forum_id,
+            "topic_id": result.topic_id,
+            "thread_id": result.thread_id,
+            "complete": result.complete,
+            "completeness_basis": result.completeness_basis,
+            "page_size": result.page_size,
+            "pages_fetched": result.pages_fetched,
+            "posts": [_post_to_json(post, present=present) for post in result.posts],
+        }
+    }
+
+
+def _warn_discussion_incomplete(what: str, complete: bool) -> None:
+    if not complete:
+        typer.echo(
+            f"warning: more {what} exist than were read; this result is incomplete.",
+            err=True,
+        )
+
+
+def _discussion_call(json_output: bool, config: Config, call: Any) -> Any:
+    auth = _build_auth_service(config)
+    try:
+        headers = auth.header_provider()
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    try:
+        return call(_build_discussion_service(config, headers))
+    except ValueError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+
+
+@discussions_app.command("forums")
+def discussions_forums(
+    course_id: str = typer.Option(
+        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+    ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit machine-readable JSON only (to stdout)."
+    ),
+) -> None:
+    """List the discussion forums Brightspace shows you for one course."""
+    config = _load_cli_config()
+    listing = _discussion_call(json_output, config, lambda s: s.list_forums(course_id))
+    _warn_discussion_incomplete("forums", listing.complete)
+    if json_output:
+        typer.echo(
+            json.dumps(
+                {
+                    "discussion_forums": {
+                        "course_id": course_id,
+                        "complete": listing.complete,
+                        "forums": [_forum_to_json(f) for f in listing.forums],
+                    }
+                }
+            )
+        )
+        return
+    for forum in listing.forums:
+        typer.echo(f"{forum.forum_id}\t{_terminal_text(forum.name)}")
+
+
+@discussions_app.command("topics")
+def discussions_topics(
+    course_id: str = typer.Option(
+        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+    ),
+    forum_id: str = typer.Option(..., "--forum", help="Forum id from 'd2l discussions forums'."),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit machine-readable JSON only (to stdout)."
+    ),
+) -> None:
+    """List the topics of one forum."""
+    config = _load_cli_config()
+    listing = _discussion_call(json_output, config, lambda s: s.list_topics(course_id, forum_id))
+    _warn_discussion_incomplete("topics", listing.complete)
+    if json_output:
+        typer.echo(
+            json.dumps(
+                {
+                    "discussion_topics": {
+                        "course_id": course_id,
+                        "forum_id": forum_id,
+                        "complete": listing.complete,
+                        "topics": [_topic_to_json(t) for t in listing.topics],
+                    }
+                }
+            )
+        )
+        return
+    for topic in listing.topics:
+        typer.echo(f"{topic.topic_id}\t{_terminal_text(topic.name)}")
+
+
+@discussions_app.command("posts")
+def discussions_posts(
+    course_id: str = typer.Option(
+        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+    ),
+    forum_id: str = typer.Option(..., "--forum", help="Forum id from 'd2l discussions forums'."),
+    topic_id: str = typer.Option(..., "--topic", help="Topic id from 'd2l discussions topics'."),
+    thread_id: str | None = typer.Option(
+        None, "--thread", help="Only the posts of this thread (a numeric thread id)."
+    ),
+    acknowledge_read_state_risk: bool = typer.Option(
+        False,
+        "--acknowledge-read-state-risk",
+        help="Acknowledge that retrieving posts may change server-side read state.",
+    ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit machine-readable JSON only (to stdout)."
+    ),
+) -> None:
+    """Experimental: read posts; server-side read-state effects are unverified.
+
+    Author names are shown only when the post is not anonymous; deleted posts keep their place
+    but have no text. The command never posts, rates or deliberately changes read status,
+    but the provider may mark posts read on retrieval. Do not recommend live use until that
+    side effect is resolved. The provider documents
+    no total or end-of-data signal, so a result is complete only after an empty page is observed;
+    any other stop is marked incomplete with its reason.
+    """
+    if not acknowledge_read_state_risk:
+        _fail(
+            json_output=json_output,
+            message="discussion posts require --acknowledge-read-state-risk; "
+            "retrieving posts may change server-side read state",
+        )
+    typer.echo(
+        "warning: discussion post retrieval may change server-side read state; "
+        "this effect remains unverified.",
+        err=True,
+    )
+    config = _load_cli_config()
+    result = _discussion_call(
+        json_output, config, lambda s: s.list_posts(course_id, forum_id, topic_id, thread_id)
+    )
+    if not result.complete:
+        typer.echo(
+            "warning: the end of this discussion was not confirmed "
+            f"({result.completeness_basis}; read {result.pages_fetched} page(s) of up to "
+            f"{result.page_size}); more posts may exist, so this result is incomplete.",
+            err=True,
+        )
+    if json_output:
+        typer.echo(json.dumps(_discussion_posts_to_json(result)))
+        return
+    if not result.posts:
+        typer.echo("No posts were returned.")
+        return
+    for post in result.posts:
+        reply = f" (reply to {post.parent_post_id})" if post.parent_post_id else ""
+        who = "anonymous" if post.anonymous else (post.author or "unknown author")
+        typer.echo(f"post {post.post_id}{reply}\t{_terminal_text(who)}\t{post.posted or '-'}")
+        if post.deleted:
+            typer.echo("   (deleted)")
+            continue
+        if post.subject:
+            typer.echo(f"   {_terminal_text(post.subject)}")
+        for line in (post.body or "").split("\n"):
+            typer.echo(f"   {line}" if line else "")
+        if post.body_truncated:
+            typer.echo("   [text truncated]")
+
+
+@courses_app.command("resolve")
+def courses_resolve(
+    query: str = typer.Argument(..., help="Course id, code, name, or unambiguous partial name."),
+    json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+) -> None:
+    """Resolve one active, accessible course without making a course-specific request."""
+    config = _load_cli_config()
+    try:
+        headers = _build_auth_service(config).header_provider()
+        course = CourseResolver(_build_course_service(config, headers)).resolve(query)
+    except AmbiguousCourseError as exc:
+        details = ", ".join(
+            f"{_terminal_text(c.id)} {_terminal_text(c.code)} ({_terminal_text(c.semester_name)})"
+            for c in exc.matches[:10]
+        )
+        _fail(json_output=json_output, message=f"course query is ambiguous: {details}")
+    except (D2LError, CourseResolutionError) as exc:
+        _fail(json_output=json_output, message=str(exc))
+    if json_output:
+        typer.echo(json.dumps({"course": _course_to_json(course)}))
+    else:
+        typer.echo(f"{_terminal_text(course.id)}\t{_terminal_text(course.code)}\t{_terminal_text(course.name)}")
+
+
+def _content_node_to_json(node: ContentNode) -> dict[str, Any]:
+    return {
+        "id": node.id,
+        "title": node.title,
+        "parent_module_id": node.parent_module_id,
+        "kind": node.kind,
+        "children": [_content_node_to_json(child) for child in node.children],
+    }
+
+
+def _require_numeric_id(value: str, option: str) -> str:
+    """Reject a malformed id (exit 2) before credentials or the network are touched."""
+    if not is_numeric_id(value):
+        _usage_error(f"{option} must be a numeric Brightspace id")
+    return value
+
+
+@content_app.command("tree")
+@content_app.command("toc")
+def content_tree(
+    course_id: str = typer.Option(..., "--course", help="Numeric Brightspace course id."),
+    json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+    max_depth: int = typer.Option(
+        MAX_DEPTH_CEILING, "--max-depth", help="Text output only: deepest level shown (1-10)."
+    ),
+    max_lines: int = typer.Option(
+        DEFAULT_MAX_LINES, "--max-lines", help="Text output only: lines shown (1-5000)."
+    ),
+) -> None:
+    """Show visible course modules and topics; never retrieve topic files."""
+    _require_numeric_id(course_id, "--course")
+    if not 1 <= max_depth <= MAX_DEPTH_CEILING:
+        _usage_error(f"--max-depth must be between 1 and {MAX_DEPTH_CEILING}")
+    if not 1 <= max_lines <= MAX_LINES_CEILING:
+        _usage_error(f"--max-lines must be between 1 and {MAX_LINES_CEILING}")
+    config = _load_cli_config()
+    try:
+        headers = _build_auth_service(config).header_provider()
+        tree = _build_content_service(config, headers).tree(course_id)
+    except (D2LError, ValueError) as exc:
+        _fail(json_output=json_output, message=str(exc))
+    if json_output:
+        typer.echo(json.dumps({"content_tree": {
+            "course_id": tree.course_id,
+            "completeness": tree.completeness,
+            "node_count": tree.node_count,
+            "modules": [_content_node_to_json(node) for node in tree.modules],
+        }}))
+        return
+    typer.echo(render_tree_text(tree, max_depth=max_depth, max_lines=max_lines), nl=False)
+    typer.echo("warning: content completeness is unknown", err=True)
+
+
+@content_app.command("search")
+def content_search_command(
+    course_id: str = typer.Option(..., "--course", help="Numeric Brightspace course id."),
+    query: Annotated[
+        str | None,
+        typer.Option("--query", help="Case-insensitive title text to find (local, max 100 chars)."),
+    ] = None,
+    kind: Annotated[
+        list[str] | None,
+        typer.Option("--type", help="module, file or other (repeatable)."),
+    ] = None,
+    limit: int = typer.Option(
+        DEFAULT_SEARCH_LIMIT, "--limit", help=f"Maximum results shown (1-{MAX_SEARCH_LIMIT})."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+) -> None:
+    """Search titles in one already-readable course content tree (no downloads, no crawling).
+
+    Reads the course table of contents once, exactly like 'content tree', then filters it locally.
+    """
+    if not is_numeric_id(course_id):
+        _usage_error("--course must be a numeric Brightspace id")
+    if not 1 <= limit <= MAX_SEARCH_LIMIT:
+        _usage_error(f"--limit must be between 1 and {MAX_SEARCH_LIMIT}")
+    kinds = tuple(kind or ())
+    if len(set(kinds)) != len(kinds) or any(k not in SEARCH_KINDS for k in kinds):
+        _usage_error("--type must be module, file or other (each at most once)")
+    folded: str | None = None
+    if query is not None:
+        try:
+            folded = validate_search_text(query)
+        except ValueError:
+            _usage_error("--query must be 1-100 printable characters")
+    if folded is None and not kinds:
+        _usage_error("give --query and/or --type; use 'content tree' to list everything")
+    config = _load_cli_config()
+    try:
+        headers = _build_auth_service(config).header_provider()
+        tree = _build_content_service(config, headers).tree(course_id)
+    except (D2LError, ValueError) as exc:
+        _fail(json_output=json_output, message=str(exc))
+    result = search_content(tree, query=folded, kinds=kinds, limit=limit)
+    if json_output:
+        typer.echo(json.dumps(content_search_json(result)))
+    else:
+        typer.echo(render_content_search_text(result), nl=False)
+    typer.echo("warning: content completeness is unknown", err=True)
+
+
+# ---------------------------------------------------------------- cross-course views
+# Each command below is a thin wrapper over one SnapshotService invocation (one
+# course-list read plus one existing read per selected course and source). They
+# add no provider route and keep their own versioned JSON envelope.
+
+
+
+def _usage_error(message: str) -> NoReturn:
+    typer.echo(f"error: {message}", err=True)
+    raise typer.Exit(code=2)
+
+
+def _run_academic_view(
+    *,
+    sources: tuple[str, ...],
+    json_output: bool,
+    output_format: str,
+    course: list[str],
+    max_courses: int,
+    all_courses: bool,
+    build: Callable[[Snapshot], dict[str, Any]],
+    output: Path | None = None,
+) -> None:
+    # Validate every option before credentials or the network are touched.
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    if not 1 <= max_courses <= 20:
+        _usage_error("--max-courses must be between 1 and 20")
+    if len(course) > 20:
+        _usage_error("at most 20 --course values are allowed")
+    try:
+        queries = tuple(validate_course_query(q) for q in course)
+    except CourseResolutionError:
+        _usage_error("--course value is invalid")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    config = _load_cli_config()
+    try:
+        headers = _build_auth_service(config).header_provider()
+        snapshot = _build_snapshot_service(config, headers).get_snapshot(
+            sources=sources,
+            active_only=not all_courses,
+            max_courses=max_courses,
+            course_queries=queries,
+            provider_order=True,
+        )
+    except AmbiguousCourseError as exc:
+        details = ", ".join(
+            f"{_terminal_text(c.id)} {_terminal_text(c.code)}" for c in exc.matches[:10]
+        )
+        _fail(json_output=json_output, message=f"course query is ambiguous: {details}")
+    except CourseResolutionError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    except ValueError:
+        _fail(json_output=json_output, message="course selection or normalized data is invalid")
+
+    payload = build(snapshot)
+    if destination is not None and view_is_total_failure(snapshot, sources):
+        _fail(json_output=json_output, message="no report written: every requested read failed")
+    if json_output:
+        _emit_report(json.dumps(payload) + "\n", destination=destination)
+    elif output_format == "markdown":
+        _emit_report(render_view_markdown(payload), destination=destination)
+    else:
+        _emit_report(render_view_text(payload), destination=destination)
+    if view_is_partial(snapshot, sources):
+        typer.echo("warning: some course reads failed; inspect per-course source status", err=True)
+    if view_is_total_failure(snapshot, sources):
+        raise typer.Exit(code=1)
+
+
+_OUTPUT_HELP = "Write the report to a NEW local file (never overwrites; .json/.md/.txt)."
+_SEARCH_HELP = "Show only records containing this text (case-insensitive, local, max 100 chars)."
+_STATUS_HELP = "Show only courses whose source read is any, success, or failed."
+
+
+def _view_filters(search: str | None, source_status: str) -> ViewFilters | None:
+    """Validate local filters before any credential or network access."""
+    if source_status not in {"any", "success", "failed"}:
+        _usage_error("--source-status must be any, success, or failed")
+    folded: str | None = None
+    if search is not None:
+        try:
+            folded = validate_search_text(search)
+        except ValueError:
+            _usage_error("--search must be 1-100 printable characters")
+    if folded is None and source_status == "any":
+        return None
+    return ViewFilters(folded, source_status)  # type: ignore[arg-type]
+
+
+@grades_app.command("overview")
+def grades_overview(
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Course id, code, or name (repeatable)."),
+    ] = None,
+    max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
+    all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    search: Annotated[str | None, typer.Option("--search", help=_SEARCH_HELP)] = None,
+    source_status: str = typer.Option("any", "--source-status", help=_STATUS_HELP),
+    items_per_course: Annotated[
+        int | None,
+        typer.Option(
+            "--items-per-course", help=f"Grade rows shown per course (1-{MAX_ITEMS_PER_COURSE})."
+        ),
+    ] = None,
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Displayed grade rows across courses. Never calculates a final grade or average."""
+    filters = _view_filters(search, source_status)
+    if items_per_course is not None and not 1 <= items_per_course <= MAX_ITEMS_PER_COURSE:
+        _usage_error(f"--items-per-course must be between 1 and {MAX_ITEMS_PER_COURSE}")
+    _run_academic_view(
+        sources=("grades",),
+        json_output=json_output,
+        output_format=output_format,
+        course=course or [],
+        max_courses=max_courses,
+        all_courses=all_courses,
+        build=lambda snap: grades_overview_json(
+            snap, filters=filters, items_per_course=items_per_course
+        ),
+        output=output,
+    )
+
+
+@assignments_app.command("dashboard")
+def assignments_dashboard(
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Course id, code, or name (repeatable)."),
+    ] = None,
+    max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
+    all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    sort: str = typer.Option("provider", "--sort", help="provider (default), due, or name."),
+    due_date: str = typer.Option(
+        "any", "--due-date", help="any, recognized, or unrecognized displayed due date."
+    ),
+    search: Annotated[str | None, typer.Option("--search", help=_SEARCH_HELP)] = None,
+    source_status: str = typer.Option("any", "--source-status", help=_STATUS_HELP),
+    limit: Annotated[
+        int | None,
+        typer.Option("--limit", help=f"Maximum assignments shown (1-{MAX_DASHBOARD_LIMIT})."),
+    ] = None,
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Assignments across courses with displayed due dates (no overdue/complete labels)."""
+    if sort not in {"provider", "due", "name"}:
+        _usage_error("--sort must be provider, due, or name")
+    filters = _view_filters(search, source_status)
+    if limit is not None and not 1 <= limit <= MAX_DASHBOARD_LIMIT:
+        _usage_error(f"--limit must be between 1 and {MAX_DASHBOARD_LIMIT}")
+    if due_date not in {"any", "recognized", "unrecognized"}:
+        _usage_error("--due-date must be any, recognized, or unrecognized")
+    _run_academic_view(
+        sources=("assignments",),
+        json_output=json_output,
+        output_format=output_format,
+        course=course or [],
+        max_courses=max_courses,
+        all_courses=all_courses,
+        build=lambda snap: assignments_dashboard_json(
+            snap,
+            due_filter=due_date,  # type: ignore[arg-type]
+            sort=sort,  # type: ignore[arg-type]
+            filters=filters,
+            limit=limit,
+        ),
+        output=output,
+    )
+
+
+@announcements_app.command("overview")
+def announcements_overview(
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Course id, code, or name (repeatable)."),
+    ] = None,
+    max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
+    all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    items_per_course: int = typer.Option(
+        DEFAULT_ITEMS_PER_COURSE,
+        "--items-per-course",
+        help=f"Announcements shown per course (1-{MAX_ITEMS_PER_COURSE}).",
+    ),
+    search: Annotated[str | None, typer.Option("--search", help=_SEARCH_HELP)] = None,
+    source_status: str = typer.Option("any", "--source-status", help=_STATUS_HELP),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Announcements across courses; no detail pages are followed and nothing is marked read."""
+    if not 1 <= items_per_course <= MAX_ITEMS_PER_COURSE:
+        _usage_error(f"--items-per-course must be between 1 and {MAX_ITEMS_PER_COURSE}")
+    filters = _view_filters(search, source_status)
+    _run_academic_view(
+        sources=("announcements",),
+        json_output=json_output,
+        output_format=output_format,
+        course=course or [],
+        max_courses=max_courses,
+        all_courses=all_courses,
+        build=lambda snap: announcements_overview_json(
+            snap, items_per_course=items_per_course, filters=filters
+        ),
+        output=output,
+    )
+
+
+@student_app.command("overview")
+def student_overview(
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Course id, code, or name (repeatable)."),
+    ] = None,
+    max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
+    all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Observed record counts across courses. Counts are not provider totals."""
+    _run_academic_view(
+        sources=("assignments", "grades", "announcements"),
+        json_output=json_output,
+        output_format=output_format,
+        course=course or [],
+        max_courses=max_courses,
+        all_courses=all_courses,
+        build=student_overview_json,
+        output=output,
+    )
 
 
 def main() -> None:

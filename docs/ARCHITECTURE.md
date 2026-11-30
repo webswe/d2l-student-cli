@@ -1,5 +1,22 @@
 # Architecture
 
+## Versioned academic snapshot
+
+`SnapshotService` composes the existing course, assignment, grade, and
+announcement services using a shared GET-only client supplied by the CLI.
+It lists courses once and calls each selected source once per bounded course.
+It adds no route or authentication path. Per-course source status distinguishes
+failures from empty and unrequested results. The existing `overview` contract
+remains intact. See [the snapshot contract](SNAPSHOT.md).
+
+## Offline diagnostics
+
+`diagnostics.py` is a separate offline boundary. It reads package metadata,
+the Python version, dependency availability and validated non-secret base-URL
+configuration. It neither builds `AuthService` nor touches credential storage
+or `D2LHttpClient`. The CLI exposes this result through `diagnostics [--json]`;
+see [the local diagnostics contract](DIAGNOSTICS.md).
+
 D2L-CLI is a local, single-process Python CLI. It has no server, daemon, cache, database or
 plugin system, and none is planned. This document describes the code **as it is**. It was
 verified against the import graph: there are no import cycles, `providers` never import `cli`,
@@ -31,6 +48,8 @@ Dependencies point downward only.
 | Providers | `providers/brightspace_*.py` | Brightspace-specific routes, HTML/JSON parsing, identity validation. The only place layout assumptions live. |
 | Models | `models/*.py` | Validated data classes; they define the JSON shape. |
 | Transport | `client/http.py`, `client/redact.py`, `client/session_expiry.py` | GET-only httpx wrapper: exact origin, TLS on, no auto-redirect, size/encoding bounds, expiry detection. |
+| Course resolution | `course_resolver.py` | Selects one active accessible course from the complete course-list service; no course-specific request until the caller explicitly invokes another command. |
+| Content hierarchy | `content_service.py`, `providers/brightspace_content.py`, `models/content.py` | Uses the existing version and TOC route, preserving module/topic identity without file retrieval. |
 | Errors | `client/errors.py` | `D2LError` hierarchy with privacy-safe messages. |
 | Authentication | `auth_service.py`, `browser_auth.py`, `session_bridge.py` | Interactive login and session capture. |
 | Credential storage | `credentials.py`, `session_store.py`, `secret.py` | Windows Credential Manager only; bounded session records; a secret wrapper that never prints. |
@@ -56,9 +75,16 @@ because providers take an already-built client and tests use `respx`-mocked HTTP
 
 ## Authentication lifecycle
 
-`d2l auth login` opens an isolated Chromium context. The user completes SSO/MFA by hand, the CLI
-verifies the session with one live GET, stores it in Credential Manager, and closes the browser
-context. No password or MFA code is handled. `d2l auth status` re-verifies with a live GET; local
+`d2l auth login` opens an isolated Chromium context. The user completes SSO/MFA by hand. The
+browser returning to the configured origin is only a *candidate* completion signal: the login
+route (`/d2l/login`) on that origin does not count, and even another page does not prove
+authentication. The CLI captures the origin-scoped cookies in memory, closes the browser
+context, and verifies that candidate session with one read-only GET made with those cookies
+(never with a previously stored session). Only if the provider accepts it is the session written
+to Credential Manager; on any failure nothing is saved, no retry is made, and an existing stored
+session is left untouched. The verification request is part of a real login; the offline tests
+replace it with fakes, and no live login has been exercised by this change. No password or MFA
+code is handled. `d2l auth status` re-verifies with a live GET; local
 presence alone is not "authenticated". An expired session surfaces as `AuthExpiredError` with a
 "log in again" message; the tool never logs in on its own.
 
@@ -94,7 +120,7 @@ Add a provider module, model, service and CLI command, with fictional fixtures (
   impossible rather than policy-dependent.
 - **Credential Manager only, no fallback.** A plaintext fallback would silently weaken the model.
 - **No new JSON properties.** External consumers validate strictly.
-- **One large `cli.py` (about 1,200 lines), deliberately kept.** It is flat (one function per
+- **One large `cli.py` (about 1,000 lines), deliberately kept.** It is flat (one function per
   command) with no shared mutable state beyond the Typer app. Splitting it would move code
   without reducing risk; revisit only if the command count grows substantially.
 

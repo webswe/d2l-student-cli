@@ -231,7 +231,7 @@ wheels = [
 ]
 
 [[package]]
-name = "d2l-cli"
+name = "d2l-student-cli"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
