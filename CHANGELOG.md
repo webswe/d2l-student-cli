@@ -5,6 +5,8 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `scripts/acceptance_smoke.py` and an offline fictional student-workflow test; CI now runs the
+  smoke against the installed wheel. Troubleshooting gains Windows-shell and saved-report privacy notes.
 - `d2l validate inventory|preflight|report`: offline provider-validation planning. A versioned
   inventory and manifest (closed vocabularies, fail-closed loading, default budget of one provider
   read per target) and a closed, typed, redaction-by-construction compatibility-evidence model with
