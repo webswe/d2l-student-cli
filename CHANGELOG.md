@@ -12,6 +12,13 @@ All notable user-visible changes are recorded here. The project follows the vers
   snapshots ([docs/SNAPSHOT_COMPARE.md](docs/SNAPSHOT_COMPARE.md)).
 - `--output PATH` for `snapshot` and the cross-course views: exclusive creation of a new local
   report file ([docs/REPORT_EXPORT.md](docs/REPORT_EXPORT.md)).
+- `content tree` text output is now an indented outline with `[file|module|other: <type>]`
+  labels, `(empty module)` markers and explicit `--max-depth` / `--max-lines` bounds; its JSON is
+  unchanged. Malformed `--course` / `--topic` ids now fail with exit 2 before any credential access.
+- `syllabus find` prints plain-language status notes on stderr; advisory syllabus file names no
+  longer use Windows reserved device names.
+- Internal, unwired attachment-safety helpers (no download capability): see
+  [docs/ATTACHMENT_DOWNLOAD_DESIGN.md](docs/ATTACHMENT_DOWNLOAD_DESIGN.md).
 - `d2l --version` and `diagnostics` no longer depend on the distribution's name, so a future
   rename cannot silently turn the reported version into `unknown`.
 - Release verification: `scripts/verify_dist.py` rejects a concrete local user path or a personal
