@@ -75,6 +75,12 @@ from d2l_cli.calendar_service import (
 )
 from d2l_cli.client.errors import D2LError, SSOLoginFailedError
 from d2l_cli.client.http import D2LHttpClient
+from d2l_cli.compat_evidence import (
+    EvidenceError,
+    compatibility_report,
+    load_evidence,
+    render_report_text,
+)
 from d2l_cli.config import Config, load_config
 from d2l_cli.content_search import (
     DEFAULT_SEARCH_LIMIT,
@@ -144,6 +150,11 @@ from d2l_cli.snapshot_service import SOURCES, Snapshot, SnapshotService
 from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 from d2l_cli.text_search import validate_search_text
+from d2l_cli.validation_inventory import (
+    build_manifest,
+    inventory_document,
+    preflight_report,
+)
 
 _ROOT_EPILOG = (
     "Getting started: d2l setup | d2l diagnostics | d2l auth login | d2l courses list\n\n"
@@ -208,6 +219,10 @@ discussions_app = typer.Typer(help="Read discussion forums, topics and posts (re
 app.add_typer(discussions_app, name="discussions")
 content_app = typer.Typer(help="Read the course content hierarchy (no downloads).")
 app.add_typer(content_app, name="content")
+validate_app = typer.Typer(
+    help="Offline provider-validation planning (no login, no network, no live validation)."
+)
+app.add_typer(validate_app, name="validate")
 student_app = typer.Typer(help="Student-oriented summaries composed from existing reads.")
 app.add_typer(student_app, name="student")
 
@@ -959,6 +974,63 @@ def snapshot_compare_command(
         typer.echo(json.dumps(result))
     else:
         typer.echo(render_comparison_text(result), nl=False)
+
+
+@validate_app.command("inventory")
+def validate_inventory(
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned inventory JSON."),
+    manifest: bool = typer.Option(
+        False, "--manifest", help="Emit the default validation manifest instead."
+    ),
+) -> None:
+    """Print the offline validation inventory (what a later, authorized check would need)."""
+    document = build_manifest() if manifest else inventory_document()
+    if json_output or manifest:
+        typer.echo(json.dumps(document))
+        return
+    typer.echo("Validation inventory (offline; no provider verification performed)")
+    for entry in document["entries"]:
+        budget = entry["request_budget"]
+        typer.echo(
+            f"- {entry['feature']}: {entry['evidence_class']}; reads {budget['provider_reads']}"
+            f" + discovery {budget['version_discovery_requests']}; "
+            f"side-effect risk {entry['side_effect_risk']}; "
+            f"ordinary batch {'yes' if entry['ordinary_batch_eligible'] else 'NO'}"
+        )
+
+
+@validate_app.command("preflight")
+def validate_preflight(
+    manifest: Annotated[
+        Path | None, typer.Option("--manifest", help="Optional explicit manifest file to check.")
+    ] = None,
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned preflight JSON."),
+) -> None:
+    """Offline preflight: no login, no network, no config, no compatibility verdict."""
+    report = preflight_report(manifest)
+    if json_output:
+        typer.echo(json.dumps(report))
+    else:
+        typer.echo("Validation preflight (offline)")
+        typer.echo(f"  provider compatibility: {report['provider_compatibility']}")
+        typer.echo(f"  live validation authorized: {report['live_validation_authorized']}")
+        typer.echo(f"  manifest: {report['manifest']['status']}")
+    if report["manifest"]["status"] == "invalid":
+        typer.echo(f"error: manifest rejected ({report['manifest']['error_code']})", err=True)
+        raise typer.Exit(code=1)
+
+
+@validate_app.command("report")
+def validate_report(
+    evidence: Annotated[Path, typer.Argument(help="Explicit compatibility-evidence JSON file.")],
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned report JSON."),
+) -> None:
+    """Summarize recorded, redacted compatibility evidence offline (writes nothing)."""
+    try:
+        report = compatibility_report(load_evidence(evidence))
+    except EvidenceError as exc:
+        _fail(json_output=json_output, message=f"cannot read evidence: {exc.code}")
+    typer.echo(json.dumps(report) if json_output else render_report_text(report), nl=json_output)
 
 
 @app.command("overview")

@@ -5,6 +5,13 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l validate inventory|preflight|report`: offline provider-validation planning. A versioned
+  inventory and manifest (closed vocabularies, fail-closed loading, default budget of one provider
+  read per target) and a closed, typed, redaction-by-construction compatibility-evidence model with
+  a tenant-scoped report. No login, network or live validation
+  ([docs/VALIDATION_PROTOCOL.md](docs/VALIDATION_PROTOCOL.md),
+  [docs/COMPATIBILITY_EVIDENCE.md](docs/COMPATIBILITY_EVIDENCE.md)).
+
 - Local display filters for the cross-course views: `--search`, `--source-status`,
   `--items-per-course`, `assignments dashboard --limit` and `--sort name`. They never change
   completeness, partial status or observed counts, and unfiltered JSON is unchanged.
