@@ -43,7 +43,9 @@ from d2l_cli.academic_overview_service import (
 )
 from d2l_cli.academic_views import (
     DEFAULT_ITEMS_PER_COURSE,
+    MAX_DASHBOARD_LIMIT,
     MAX_ITEMS_PER_COURSE,
+    ViewFilters,
     announcements_overview_json,
     assignments_dashboard_json,
     grades_overview_json,
@@ -75,6 +77,12 @@ from d2l_cli.client.errors import D2LError, SSOLoginFailedError
 from d2l_cli.client.http import D2LHttpClient
 from d2l_cli.config import Config, load_config
 from d2l_cli.content_service import ContentService
+from d2l_cli.content_view import (
+    DEFAULT_MAX_LINES,
+    MAX_DEPTH_CEILING,
+    MAX_LINES_CEILING,
+    render_tree_text,
+)
 from d2l_cli.course_resolver import (
     AmbiguousCourseError,
     CourseResolutionError,
@@ -113,11 +121,21 @@ from d2l_cli.providers.brightspace_courses import BrightspaceCourseProvider
 from d2l_cli.providers.brightspace_discussions import BrightspaceDiscussionProvider
 from d2l_cli.providers.brightspace_grades import BrightspaceGradeProvider
 from d2l_cli.providers.brightspace_quizzes import BrightspaceQuizProvider
+from d2l_cli.providers.valence_common import is_numeric_id
 from d2l_cli.quiz_service import QuizService
+from d2l_cli.report_export import ExportError, encode_report, publish_report, validate_destination
 from d2l_cli.session_store import SessionStore
 from d2l_cli.setup_guide import setup_text
+from d2l_cli.snapshot_compare import (
+    CompareInputError,
+    compare_snapshots,
+    load_snapshot_document,
+    render_comparison_text,
+)
 from d2l_cli.snapshot_service import SOURCES, Snapshot, SnapshotService
+from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
+from d2l_cli.text_search import validate_search_text
 
 _ROOT_EPILOG = (
     "Getting started: d2l setup | d2l diagnostics | d2l auth login | d2l courses list\n\n"
@@ -184,6 +202,12 @@ content_app = typer.Typer(help="Read the course content hierarchy (no downloads)
 app.add_typer(content_app, name="content")
 student_app = typer.Typer(help="Student-oriented summaries composed from existing reads.")
 app.add_typer(student_app, name="student")
+
+snapshot_app = typer.Typer(
+    help="Bounded academic snapshot (default), or offline comparison of two exports.",
+    invoke_without_command=True,
+)
+app.add_typer(snapshot_app, name="snapshot")
 
 agent_app = typer.Typer(help="Explicit local agent integration files.")
 agent_skill_app = typer.Typer(help="Portable agent instruction file.")
@@ -794,8 +818,37 @@ def assignments_overview(
         )
 
 
-@app.command("snapshot")
+def _preflight_output(output: Path | None, report_format: str) -> Path | None:
+    """Validate an explicit --output before credentials or the network are touched."""
+    if output is None:
+        return None
+    try:
+        return validate_destination(output, cwd=Path.cwd(), report_format=report_format)
+    except ExportError as exc:
+        _usage_error(f"--output rejected ({exc.code})")
+
+
+def _emit_report(body: str, *, destination: Path | None) -> None:
+    """Print the report, or publish it exclusively to the validated destination."""
+    if destination is None:
+        typer.echo(body, nl=False)
+        return
+    try:
+        data = encode_report(body)
+        publish_report(destination, data)
+    except ExportError as exc:
+        _fail(json_output=False, message=f"report was not written ({exc.code})")
+    typer.echo(f"Wrote {len(data)} bytes to {_terminal_text(destination.name)}", err=True)
+    typer.echo(
+        "note: this file contains academic records; store and share it accordingly. "
+        "On Windows its permissions are inherited from the folder.",
+        err=True,
+    )
+
+
+@snapshot_app.callback(invoke_without_command=True)
 def academic_snapshot(
+    ctx: typer.Context,
     json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON snapshot."),
     output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
     source: str = typer.Option(
@@ -805,8 +858,17 @@ def academic_snapshot(
     ),
     max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
     all_courses: bool = typer.Option(False, "--all-courses"),
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            help="Write the report to a NEW local file (never overwrites; .json/.md/.txt).",
+        ),
+    ] = None,
 ) -> None:
     """Read a bounded academic snapshot from existing course-scoped services."""
+    if ctx.invoked_subcommand is not None:
+        return
     if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
         typer.echo(
             "error: --format accepts text or markdown and cannot be combined with --json",
@@ -824,6 +886,7 @@ def academic_snapshot(
     if not 1 <= max_courses <= 20:
         typer.echo("error: --max-courses must be between 1 and 20", err=True)
         raise typer.Exit(code=2)
+    destination = _preflight_output(output, "json" if json_output else output_format)
     config = _load_cli_config()
     try:
         headers = _build_auth_service(config).header_provider()
@@ -840,17 +903,18 @@ def academic_snapshot(
         for entry in result.courses
         for name in result.requested_sources
     )
+    total_failure = result.partial and successes == 0
     if json_output:
-        typer.echo(json.dumps(_snapshot_to_json(result)))
+        body = json.dumps(_snapshot_to_json(result)) + "\n"
     elif output_format == "markdown":
-        typer.echo(render_snapshot_markdown(result), nl=False)
+        body = render_snapshot_markdown(result)
     else:
-        typer.echo(
+        lines = [
             f"Snapshot: {len(result.courses)} course(s), "
             f"{successes} successful source read(s), partial={str(result.partial).lower()}"
-        )
+        ]
         for entry in result.courses:
-            typer.echo(f"  {_terminal_text(entry.course.code)}:")
+            lines.append(f"  {_terminal_text(entry.course.code)}:")
             for name, count in (
                 ("assignments", len(entry.assignments)),
                 ("grades", len(entry.grade_items)),
@@ -858,11 +922,35 @@ def academic_snapshot(
             ):
                 state = entry.sources[name]
                 detail = f"{count} returned" if state.status == "success" else state.status
-                typer.echo(f"    {name}: {detail}")
+                lines.append(f"    {name}: {detail}")
+        body = "\n".join(lines) + "\n"
+    if destination is not None and total_failure:
+        _fail(json_output=json_output, message="no report written: every requested read failed")
+    _emit_report(body, destination=destination)
     if result.partial:
         typer.echo("warning: snapshot contains failed sources; inspect source statuses", err=True)
-    if result.partial and successes == 0:
+    if total_failure:
         raise typer.Exit(code=1)
+
+
+@snapshot_app.command("compare")
+def snapshot_compare_command(
+    old: Annotated[Path, typer.Argument(help="Earlier `snapshot --json` export.")],
+    new: Annotated[Path, typer.Argument(help="Later `snapshot --json` export.")],
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned comparison JSON."),
+) -> None:
+    """Compare two saved snapshot JSON files offline (no login, no network, no writes)."""
+    try:
+        old_doc = load_snapshot_document(old)
+        new_doc = load_snapshot_document(new)
+        result = compare_snapshots(old_doc, new_doc)
+    except CompareInputError as exc:
+        # Fixed codes only: never the path, file contents, or a parser message.
+        _fail(json_output=json_output, message=f"cannot compare: {exc.code}")
+    if json_output:
+        typer.echo(json.dumps(result))
+    else:
+        typer.echo(render_comparison_text(result), nl=False)
 
 
 @app.command("overview")
@@ -1210,6 +1298,7 @@ def syllabus_find(
     ``{"syllabus_search": {...}}``; ``recommended_topic_id`` is set only when exactly one
     downloadable candidate clearly leads, otherwise it is null and the caller chooses.
     """
+    _require_numeric_id(course_id, "--course")
     config = _load_cli_config()
     auth = _build_auth_service(config)
     try:
@@ -1228,13 +1317,14 @@ def syllabus_find(
         return
     if not search.candidates:
         typer.echo("No syllabus candidates found in this course's contents.")
-        return
     for candidate in search.candidates:
         marker = "*" if candidate.topic.topic_id == search.recommended_topic_id else " "
         typer.echo(
             f"{marker} {candidate.topic.topic_id}	{_terminal_text(candidate.topic.title)}"
             f"	{candidate.score}	{','.join(candidate.reasons)}"
         )
+    for note in syllabus_find_notes(search):
+        typer.echo(f"note: {note}", err=True)
 
 
 @syllabus_app.command("fetch")
@@ -1255,6 +1345,8 @@ def syllabus_fetch(
     if not json_output:
         typer.echo("error: 'syllabus fetch' requires --json", err=True)
         raise typer.Exit(code=2)
+    _require_numeric_id(course_id, "--course")
+    _require_numeric_id(topic_id, "--topic")
     config = _load_cli_config()
     auth = _build_auth_service(config)
     try:
@@ -1919,13 +2011,31 @@ def _content_node_to_json(node: ContentNode) -> dict[str, Any]:
     }
 
 
+def _require_numeric_id(value: str, option: str) -> str:
+    """Reject a malformed id (exit 2) before credentials or the network are touched."""
+    if not is_numeric_id(value):
+        _usage_error(f"{option} must be a numeric Brightspace id")
+    return value
+
+
 @content_app.command("tree")
 @content_app.command("toc")
 def content_tree(
     course_id: str = typer.Option(..., "--course", help="Numeric Brightspace course id."),
     json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+    max_depth: int = typer.Option(
+        MAX_DEPTH_CEILING, "--max-depth", help="Text output only: deepest level shown (1-10)."
+    ),
+    max_lines: int = typer.Option(
+        DEFAULT_MAX_LINES, "--max-lines", help="Text output only: lines shown (1-5000)."
+    ),
 ) -> None:
     """Show visible course modules and topics; never retrieve topic files."""
+    _require_numeric_id(course_id, "--course")
+    if not 1 <= max_depth <= MAX_DEPTH_CEILING:
+        _usage_error(f"--max-depth must be between 1 and {MAX_DEPTH_CEILING}")
+    if not 1 <= max_lines <= MAX_LINES_CEILING:
+        _usage_error(f"--max-lines must be between 1 and {MAX_LINES_CEILING}")
     config = _load_cli_config()
     try:
         headers = _build_auth_service(config).header_provider()
@@ -1940,16 +2050,7 @@ def content_tree(
             "modules": [_content_node_to_json(node) for node in tree.modules],
         }}))
         return
-    if not tree.modules:
-        typer.echo("warning: content completeness is unknown", err=True)
-        typer.echo("No visible content was returned; completeness is unknown.")
-        return
-    def show(node: ContentNode, depth: int) -> None:
-        typer.echo(f"{'  ' * depth}{_terminal_text(node.title)} [{node.kind} {node.id}]")
-        for child in node.children:
-            show(child, depth + 1)
-    for node in tree.modules:
-        show(node, 0)
+    typer.echo(render_tree_text(tree, max_depth=max_depth, max_lines=max_lines), nl=False)
     typer.echo("warning: content completeness is unknown", err=True)
 
 
@@ -1974,6 +2075,7 @@ def _run_academic_view(
     max_courses: int,
     all_courses: bool,
     build: Callable[[Snapshot], dict[str, Any]],
+    output: Path | None = None,
 ) -> None:
     # Validate every option before credentials or the network are touched.
     if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
@@ -1986,6 +2088,7 @@ def _run_academic_view(
         queries = tuple(validate_course_query(q) for q in course)
     except CourseResolutionError:
         _usage_error("--course value is invalid")
+    destination = _preflight_output(output, "json" if json_output else output_format)
     config = _load_cli_config()
     try:
         headers = _build_auth_service(config).header_provider()
@@ -2009,16 +2112,38 @@ def _run_academic_view(
         _fail(json_output=json_output, message="course selection or normalized data is invalid")
 
     payload = build(snapshot)
+    if destination is not None and view_is_total_failure(snapshot, sources):
+        _fail(json_output=json_output, message="no report written: every requested read failed")
     if json_output:
-        typer.echo(json.dumps(payload))
+        _emit_report(json.dumps(payload) + "\n", destination=destination)
     elif output_format == "markdown":
-        typer.echo(render_view_markdown(payload), nl=False)
+        _emit_report(render_view_markdown(payload), destination=destination)
     else:
-        typer.echo(render_view_text(payload), nl=False)
+        _emit_report(render_view_text(payload), destination=destination)
     if view_is_partial(snapshot, sources):
         typer.echo("warning: some course reads failed; inspect per-course source status", err=True)
     if view_is_total_failure(snapshot, sources):
         raise typer.Exit(code=1)
+
+
+_OUTPUT_HELP = "Write the report to a NEW local file (never overwrites; .json/.md/.txt)."
+_SEARCH_HELP = "Show only records containing this text (case-insensitive, local, max 100 chars)."
+_STATUS_HELP = "Show only courses whose source read is any, success, or failed."
+
+
+def _view_filters(search: str | None, source_status: str) -> ViewFilters | None:
+    """Validate local filters before any credential or network access."""
+    if source_status not in {"any", "success", "failed"}:
+        _usage_error("--source-status must be any, success, or failed")
+    folded: str | None = None
+    if search is not None:
+        try:
+            folded = validate_search_text(search)
+        except ValueError:
+            _usage_error("--search must be 1-100 printable characters")
+    if folded is None and source_status == "any":
+        return None
+    return ViewFilters(folded, source_status)  # type: ignore[arg-type]
 
 
 @grades_app.command("overview")
@@ -2031,8 +2156,20 @@ def grades_overview(
     ] = None,
     max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
     all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    search: Annotated[str | None, typer.Option("--search", help=_SEARCH_HELP)] = None,
+    source_status: str = typer.Option("any", "--source-status", help=_STATUS_HELP),
+    items_per_course: Annotated[
+        int | None,
+        typer.Option(
+            "--items-per-course", help=f"Grade rows shown per course (1-{MAX_ITEMS_PER_COURSE})."
+        ),
+    ] = None,
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Displayed grade rows across courses. Never calculates a final grade or average."""
+    filters = _view_filters(search, source_status)
+    if items_per_course is not None and not 1 <= items_per_course <= MAX_ITEMS_PER_COURSE:
+        _usage_error(f"--items-per-course must be between 1 and {MAX_ITEMS_PER_COURSE}")
     _run_academic_view(
         sources=("grades",),
         json_output=json_output,
@@ -2040,7 +2177,10 @@ def grades_overview(
         course=course or [],
         max_courses=max_courses,
         all_courses=all_courses,
-        build=grades_overview_json,
+        build=lambda snap: grades_overview_json(
+            snap, filters=filters, items_per_course=items_per_course
+        ),
+        output=output,
     )
 
 
@@ -2054,14 +2194,24 @@ def assignments_dashboard(
     ] = None,
     max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
     all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
-    sort: str = typer.Option("provider", "--sort", help="provider (default) or due."),
+    sort: str = typer.Option("provider", "--sort", help="provider (default), due, or name."),
     due_date: str = typer.Option(
         "any", "--due-date", help="any, recognized, or unrecognized displayed due date."
     ),
+    search: Annotated[str | None, typer.Option("--search", help=_SEARCH_HELP)] = None,
+    source_status: str = typer.Option("any", "--source-status", help=_STATUS_HELP),
+    limit: Annotated[
+        int | None,
+        typer.Option("--limit", help=f"Maximum assignments shown (1-{MAX_DASHBOARD_LIMIT})."),
+    ] = None,
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Assignments across courses with displayed due dates (no overdue/complete labels)."""
-    if sort not in {"provider", "due"}:
-        _usage_error("--sort must be provider or due")
+    if sort not in {"provider", "due", "name"}:
+        _usage_error("--sort must be provider, due, or name")
+    filters = _view_filters(search, source_status)
+    if limit is not None and not 1 <= limit <= MAX_DASHBOARD_LIMIT:
+        _usage_error(f"--limit must be between 1 and {MAX_DASHBOARD_LIMIT}")
     if due_date not in {"any", "recognized", "unrecognized"}:
         _usage_error("--due-date must be any, recognized, or unrecognized")
     _run_academic_view(
@@ -2075,7 +2225,10 @@ def assignments_dashboard(
             snap,
             due_filter=due_date,  # type: ignore[arg-type]
             sort=sort,  # type: ignore[arg-type]
+            filters=filters,
+            limit=limit,
         ),
+        output=output,
     )
 
 
@@ -2094,10 +2247,14 @@ def announcements_overview(
         "--items-per-course",
         help=f"Announcements shown per course (1-{MAX_ITEMS_PER_COURSE}).",
     ),
+    search: Annotated[str | None, typer.Option("--search", help=_SEARCH_HELP)] = None,
+    source_status: str = typer.Option("any", "--source-status", help=_STATUS_HELP),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Announcements across courses; no detail pages are followed and nothing is marked read."""
     if not 1 <= items_per_course <= MAX_ITEMS_PER_COURSE:
         _usage_error(f"--items-per-course must be between 1 and {MAX_ITEMS_PER_COURSE}")
+    filters = _view_filters(search, source_status)
     _run_academic_view(
         sources=("announcements",),
         json_output=json_output,
@@ -2105,7 +2262,10 @@ def announcements_overview(
         course=course or [],
         max_courses=max_courses,
         all_courses=all_courses,
-        build=lambda snap: announcements_overview_json(snap, items_per_course=items_per_course),
+        build=lambda snap: announcements_overview_json(
+            snap, items_per_course=items_per_course, filters=filters
+        ),
+        output=output,
     )
 
 
@@ -2119,6 +2279,7 @@ def student_overview(
     ] = None,
     max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
     all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Observed record counts across courses. Counts are not provider totals."""
     _run_academic_view(
@@ -2129,6 +2290,7 @@ def student_overview(
         max_courses=max_courses,
         all_courses=all_courses,
         build=student_overview_json,
+        output=output,
     )
 
 

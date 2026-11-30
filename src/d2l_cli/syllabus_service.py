@@ -53,6 +53,8 @@ _MEDIA_TYPES = {"pdf": "application/pdf", "txt": "text/plain", "docx": DOCX_MEDI
 _OCTET_STREAM = "application/octet-stream"
 _NOT_READABLE = "document was neither a PDF, a Word document nor plain text"
 _NAME_UNSAFE_RE = re.compile(r"[^A-Za-z0-9._ -]+")
+# Names Windows treats as devices whatever their extension (CON.pdf is the console).
+_RESERVED_DEVICE_RE = re.compile(r"(?i)(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?")
 _MAX_NAME_CHARS = 80
 _TEXT_PROBE_BYTES = 4096
 
@@ -146,7 +148,10 @@ def _detect(content: bytes, declared: str) -> str:
 
 def _file_name(title: str, kind: str) -> str:
     stem = _NAME_UNSAFE_RE.sub("", title).strip(" .-_")[:_MAX_NAME_CHARS].strip(" .-_")
-    return f"{stem or 'syllabus'}.{kind}"
+    if not stem or _RESERVED_DEVICE_RE.fullmatch(stem):
+        # A reserved device name stays reserved with any extension, so never use one.
+        stem = f"syllabus-{stem}" if stem else "syllabus"
+    return f"{stem}.{kind}"
 
 
 class SyllabusService:
