@@ -5,7 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
-No changes yet.
+- `assignments dashboard` (text and Markdown) no longer prints "No assignments to show." directly under a
+  course whose read failed. It now says how many courses were read, how many failed, and that the result
+  is not a complete answer. A run with no failures keeps the old wording. JSON output is unchanged, and a
+  test now freezes the top-level and per-course keys of all four cross-course view envelopes.
+- Regression tests for complex course hierarchies: duplicate titles, empty modules, depth and line bounds,
+  hostile titles and local search (case, whitespace, accents, type filters, result bounds). No behavior change.
 
 ## 0.1.0 (2026-11-30)
 

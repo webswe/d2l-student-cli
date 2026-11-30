@@ -35,6 +35,10 @@ fails with exit 1 after the single course-list read and **before any per-course
 read**; nothing is silently picked. More than `--max-courses` selected courses
 also fails before per-course reads.
 
+A text or Markdown `assignments dashboard` with no items says, when any selected course failed to read,
+that the answer is incomplete (it names how many courses were read and how many failed) instead of
+"No assignments to show."; a failed read is never presented as an empty course. JSON is unchanged.
+
 ## Exit codes and streams
 
 * stdout carries only the report or JSON object.
