@@ -367,7 +367,7 @@ def test_max_courses_enforced_before_course_reads(wired: tuple[Courses, Reader])
     _, reader = wired
     code, _, err = run("grades", "overview", "--max-courses", "1")
     assert code == 1 and reader.calls == []
-    assert "max_courses" in err or "invalid" in err
+    assert "--max-courses is 1" in err and "no course was read" in err
     code, _, err = run("grades", "overview", "--max-courses", "21")
     assert code == 2
 

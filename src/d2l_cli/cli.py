@@ -97,8 +97,8 @@ from d2l_cli.content_view import (
     MAX_LINES_CEILING,
     render_tree_text,
 )
+from d2l_cli.course_guidance import NUMERIC_ID_HINT, course_error_message, course_limit_message
 from d2l_cli.course_resolver import (
-    AmbiguousCourseError,
     CourseResolutionError,
     CourseResolver,
     validate_course_query,
@@ -146,7 +146,12 @@ from d2l_cli.snapshot_compare import (
     load_snapshot_document,
     render_comparison_text,
 )
-from d2l_cli.snapshot_service import SOURCES, Snapshot, SnapshotService
+from d2l_cli.snapshot_service import (
+    SOURCES,
+    CourseLimitExceededError,
+    Snapshot,
+    SnapshotService,
+)
 from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 from d2l_cli.text_search import validate_search_text
@@ -158,12 +163,20 @@ from d2l_cli.validation_inventory import (
 
 _ROOT_EPILOG = (
     "Getting started: d2l setup | d2l diagnostics | d2l auth login | d2l courses list\n\n"
+    "Works offline (no login, no network): d2l setup | d2l diagnostics | d2l validate | "
+    "d2l snapshot compare | d2l agent skill generate. Everything else reads your Brightspace "
+    "account and needs a login. Commands that take --course <id> want the numeric id: "
+    "d2l courses resolve <course name or code>.\n\n"
     "Examples: d2l overview | d2l snapshot --format markdown | "
     "d2l assignments list --course <id> --json\n\n"
     "Exit codes: 0 success (a partial result also exits 0 with a stderr warning), "
     "1 error, 2 invalid usage. With --json, stdout carries only JSON; warnings and "
     "errors go to stderr. Counts are observed records, not verified provider totals; "
     "grades are never calculated."
+)
+
+_COURSE_ID_HELP = (
+    "Numeric course (org-unit) id. Find it with: d2l courses resolve <course name or code>."
 )
 
 app = typer.Typer(
@@ -713,7 +726,7 @@ def courses_list(
 @assignments_app.command("list")
 def assignments_list(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
@@ -918,6 +931,8 @@ def academic_snapshot(
         )
     except D2LError as exc:
         _fail(json_output=json_output, message=str(exc))
+    except CourseLimitExceededError as exc:
+        _fail(json_output=json_output, message=course_limit_message(exc.selected, exc.limit))
     except ValueError:
         _fail(json_output=json_output, message="snapshot scope or normalized data is invalid")
 
@@ -1170,7 +1185,7 @@ def academic_overview(
 @grades_app.command("list")
 def grades_list(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
@@ -1240,7 +1255,7 @@ def grades_list(
 @announcements_app.command("list")
 def announcements_list(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
@@ -1366,7 +1381,7 @@ def _syllabus_document_to_json(document: SyllabusDocument) -> dict[str, Any]:
 @syllabus_app.command("find")
 def syllabus_find(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
@@ -1409,7 +1424,7 @@ def syllabus_find(
 
 @syllabus_app.command("fetch")
 def syllabus_fetch(
-    course_id: str = typer.Option(..., "--course", help="Brightspace course (org-unit) id."),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     topic_id: str = typer.Option(
         ..., "--topic", help="Topic id from 'd2l syllabus find' (must be a listed file)."
     ),
@@ -1578,7 +1593,7 @@ def _print_calendar(listing: CalendarListing) -> None:
 @calendar_app.command("list")
 def calendar_list(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     start: str | None = typer.Option(
         None, "--from", help="First day of the window, YYYY-MM-DD (UTC). Default: today."
@@ -1736,7 +1751,7 @@ def _warn_quiz_listing(listing: QuizListing) -> None:
 @quizzes_app.command("list")
 def quizzes_list(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
@@ -1787,7 +1802,7 @@ def quizzes_list(
 @quizzes_app.command("attempts")
 def quizzes_attempts(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     quiz_id: str = typer.Option(..., "--quiz", help="Quiz id from 'd2l quizzes list'."),
     json_output: bool = typer.Option(
@@ -1927,7 +1942,7 @@ def _discussion_call(json_output: bool, config: Config, call: Any) -> Any:
 @discussions_app.command("forums")
 def discussions_forums(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
@@ -1957,7 +1972,7 @@ def discussions_forums(
 @discussions_app.command("topics")
 def discussions_topics(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     forum_id: str = typer.Option(..., "--forum", help="Forum id from 'd2l discussions forums'."),
     json_output: bool = typer.Option(
@@ -1989,7 +2004,7 @@ def discussions_topics(
 @discussions_app.command("posts")
 def discussions_posts(
     course_id: str = typer.Option(
-        ..., "--course", help="Brightspace course (org-unit) id -- see 'd2l courses list'."
+        ..., "--course", help=_COURSE_ID_HELP
     ),
     forum_id: str = typer.Option(..., "--forum", help="Forum id from 'd2l discussions forums'."),
     topic_id: str = typer.Option(..., "--topic", help="Topic id from 'd2l discussions topics'."),
@@ -2067,13 +2082,9 @@ def courses_resolve(
     try:
         headers = _build_auth_service(config).header_provider()
         course = CourseResolver(_build_course_service(config, headers)).resolve(query)
-    except AmbiguousCourseError as exc:
-        details = ", ".join(
-            f"{_terminal_text(c.id)} {_terminal_text(c.code)} ({_terminal_text(c.semester_name)})"
-            for c in exc.matches[:10]
-        )
-        _fail(json_output=json_output, message=f"course query is ambiguous: {details}")
-    except (D2LError, CourseResolutionError) as exc:
+    except CourseResolutionError as exc:
+        _fail(json_output=json_output, message=course_error_message(exc, _terminal_text))
+    except D2LError as exc:
         _fail(json_output=json_output, message=str(exc))
     if json_output:
         typer.echo(json.dumps({"course": _course_to_json(course)}))
@@ -2094,14 +2105,15 @@ def _content_node_to_json(node: ContentNode) -> dict[str, Any]:
 def _require_numeric_id(value: str, option: str) -> str:
     """Reject a malformed id (exit 2) before credentials or the network are touched."""
     if not is_numeric_id(value):
-        _usage_error(f"{option} must be a numeric Brightspace id")
+        hint = f"; {NUMERIC_ID_HINT}" if option == "--course" else ""
+        _usage_error(f"{option} must be a numeric Brightspace id{hint}")
     return value
 
 
 @content_app.command("tree")
 @content_app.command("toc")
 def content_tree(
-    course_id: str = typer.Option(..., "--course", help="Numeric Brightspace course id."),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
     max_depth: int = typer.Option(
         MAX_DEPTH_CEILING, "--max-depth", help="Text output only: deepest level shown (1-10)."
@@ -2136,7 +2148,7 @@ def content_tree(
 
 @content_app.command("search")
 def content_search_command(
-    course_id: str = typer.Option(..., "--course", help="Numeric Brightspace course id."),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     query: Annotated[
         str | None,
         typer.Option("--query", help="Case-insensitive title text to find (local, max 100 chars)."),
@@ -2155,7 +2167,7 @@ def content_search_command(
     Reads the course table of contents once, exactly like 'content tree', then filters it locally.
     """
     if not is_numeric_id(course_id):
-        _usage_error("--course must be a numeric Brightspace id")
+        _usage_error(f"--course must be a numeric Brightspace id; {NUMERIC_ID_HINT}")
     if not 1 <= limit <= MAX_SEARCH_LIMIT:
         _usage_error(f"--limit must be between 1 and {MAX_SEARCH_LIMIT}")
     kinds = tuple(kind or ())
@@ -2228,15 +2240,12 @@ def _run_academic_view(
             course_queries=queries,
             provider_order=True,
         )
-    except AmbiguousCourseError as exc:
-        details = ", ".join(
-            f"{_terminal_text(c.id)} {_terminal_text(c.code)}" for c in exc.matches[:10]
-        )
-        _fail(json_output=json_output, message=f"course query is ambiguous: {details}")
     except CourseResolutionError as exc:
-        _fail(json_output=json_output, message=str(exc))
+        _fail(json_output=json_output, message=course_error_message(exc, _terminal_text))
     except D2LError as exc:
         _fail(json_output=json_output, message=str(exc))
+    except CourseLimitExceededError as exc:
+        _fail(json_output=json_output, message=course_limit_message(exc.selected, exc.limit))
     except ValueError:
         _fail(json_output=json_output, message="course selection or normalized data is invalid")
 

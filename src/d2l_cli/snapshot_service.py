@@ -31,6 +31,15 @@ from d2l_cli.models.grade import GradeItem
 
 SOURCES = ("assignments", "grades", "announcements")
 MAX_COURSES = 20
+
+
+class CourseLimitExceededError(ValueError):
+    """More courses were selected than ``max_courses`` allows; raised before any per-course read."""
+
+    def __init__(self, selected: int, limit: int) -> None:
+        super().__init__("selected courses exceed max_courses; increase the explicit limit")
+        self.selected = selected
+        self.limit = limit
 MAX_RECORDS_PER_SOURCE = 10_000
 
 
@@ -121,7 +130,7 @@ class SnapshotService:
         else:
             selected = [c for c in listed if c.can_access and (c.is_active or not active_only)]
         if len(selected) > max_courses:
-            raise ValueError("selected courses exceed max_courses; increase the explicit limit")
+            raise CourseLimitExceededError(len(selected), max_courses)
         ids = [c.id for c in selected]
         if any(not _valid_id(cid) for cid in ids) or len(set(ids)) != len(ids):
             raise ProviderEndpointChangedError(
