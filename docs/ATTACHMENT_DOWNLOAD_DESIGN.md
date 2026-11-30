@@ -60,6 +60,29 @@ substitution; collision and concurrent-create race; cross-origin and relative
 stream; truncated body; hidden/locked topic refusal; id of another course;
 non-numeric ids; ensuring `content tree` performs no file request.
 
+## Provider-independent helpers (implemented, unwired)
+
+`src/d2l_cli/attachment_safety.py` implements the destination, name, size, type and origin rules
+above as pure, locally tested functions. **No command, service or provider calls it**
+(`test_helpers_are_not_wired_into_any_command` enforces that), so this adds no download
+capability and assumes no Brightspace route or field:
+
+| Helper | Guarantee |
+| --- | --- |
+| `safe_attachment_filename` | Local name from display text: NFC, Unicode letters/digits kept, separators, controls, bidi/format characters and symbols dropped, reserved device names prefixed, bounded, extension only from the caller's allowlist (never from the title). |
+| `validate_content_length` | Plain ASCII decimal only; absent is allowed (the stream bound still applies); signed, padded, repeated, non-ASCII-digit or oversized values are refused. |
+| `check_media_type` | Allowlisted bare type only; parameters stripped; CR/LF/NUL refused. |
+| `relative_same_origin_path` | Returns `/path?query` only for the origin's exact https scheme, host and port; refuses userinfo, `//host` and `///host`, backslashes, controls, fragments, non-ASCII hosts and (even double-encoded) dot segments. It performs no request. |
+| `write_stream_exclusively` | Bounded streaming into a private temporary file in the destination directory, advertised-length check, `fsync`, exclusive hard-link publication (a file or dangling symlink created meanwhile is never replaced), non-link directory required, temporary file removed on every path, transport errors from the stream propagate unchanged. |
+
+Differences from the report writer proposed on the separate `--output` branch (`docs/REPORT_EXPORT.md` there): this helper
+takes an *already chosen directory* and a *generated name* (never a user-typed path) and streams
+from an iterator, so a large file is never held in memory. The two share the same
+publication technique; unifying them is deferred until both are merged.
+
+Evidence still missing before any download command can exist: the provider evidence listed above
+and owner approval of the first live validation.
+
 ## Plan (owner-gated)
 
 1. Owner authorizes a minimal read-only validation of the module-file route with

@@ -75,6 +75,12 @@ from d2l_cli.client.errors import D2LError, SSOLoginFailedError
 from d2l_cli.client.http import D2LHttpClient
 from d2l_cli.config import Config, load_config
 from d2l_cli.content_service import ContentService
+from d2l_cli.content_view import (
+    DEFAULT_MAX_LINES,
+    MAX_DEPTH_CEILING,
+    MAX_LINES_CEILING,
+    render_tree_text,
+)
 from d2l_cli.course_resolver import (
     AmbiguousCourseError,
     CourseResolutionError,
@@ -113,10 +119,12 @@ from d2l_cli.providers.brightspace_courses import BrightspaceCourseProvider
 from d2l_cli.providers.brightspace_discussions import BrightspaceDiscussionProvider
 from d2l_cli.providers.brightspace_grades import BrightspaceGradeProvider
 from d2l_cli.providers.brightspace_quizzes import BrightspaceQuizProvider
+from d2l_cli.providers.valence_common import is_numeric_id
 from d2l_cli.quiz_service import QuizService
 from d2l_cli.session_store import SessionStore
 from d2l_cli.setup_guide import setup_text
 from d2l_cli.snapshot_service import SOURCES, Snapshot, SnapshotService
+from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 
 _ROOT_EPILOG = (
@@ -1210,6 +1218,7 @@ def syllabus_find(
     ``{"syllabus_search": {...}}``; ``recommended_topic_id`` is set only when exactly one
     downloadable candidate clearly leads, otherwise it is null and the caller chooses.
     """
+    _require_numeric_id(course_id, "--course")
     config = _load_cli_config()
     auth = _build_auth_service(config)
     try:
@@ -1228,13 +1237,14 @@ def syllabus_find(
         return
     if not search.candidates:
         typer.echo("No syllabus candidates found in this course's contents.")
-        return
     for candidate in search.candidates:
         marker = "*" if candidate.topic.topic_id == search.recommended_topic_id else " "
         typer.echo(
             f"{marker} {candidate.topic.topic_id}	{_terminal_text(candidate.topic.title)}"
             f"	{candidate.score}	{','.join(candidate.reasons)}"
         )
+    for note in syllabus_find_notes(search):
+        typer.echo(f"note: {note}", err=True)
 
 
 @syllabus_app.command("fetch")
@@ -1255,6 +1265,8 @@ def syllabus_fetch(
     if not json_output:
         typer.echo("error: 'syllabus fetch' requires --json", err=True)
         raise typer.Exit(code=2)
+    _require_numeric_id(course_id, "--course")
+    _require_numeric_id(topic_id, "--topic")
     config = _load_cli_config()
     auth = _build_auth_service(config)
     try:
@@ -1919,13 +1931,31 @@ def _content_node_to_json(node: ContentNode) -> dict[str, Any]:
     }
 
 
+def _require_numeric_id(value: str, option: str) -> str:
+    """Reject a malformed id (exit 2) before credentials or the network are touched."""
+    if not is_numeric_id(value):
+        _usage_error(f"{option} must be a numeric Brightspace id")
+    return value
+
+
 @content_app.command("tree")
 @content_app.command("toc")
 def content_tree(
     course_id: str = typer.Option(..., "--course", help="Numeric Brightspace course id."),
     json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+    max_depth: int = typer.Option(
+        MAX_DEPTH_CEILING, "--max-depth", help="Text output only: deepest level shown (1-10)."
+    ),
+    max_lines: int = typer.Option(
+        DEFAULT_MAX_LINES, "--max-lines", help="Text output only: lines shown (1-5000)."
+    ),
 ) -> None:
     """Show visible course modules and topics; never retrieve topic files."""
+    _require_numeric_id(course_id, "--course")
+    if not 1 <= max_depth <= MAX_DEPTH_CEILING:
+        _usage_error(f"--max-depth must be between 1 and {MAX_DEPTH_CEILING}")
+    if not 1 <= max_lines <= MAX_LINES_CEILING:
+        _usage_error(f"--max-lines must be between 1 and {MAX_LINES_CEILING}")
     config = _load_cli_config()
     try:
         headers = _build_auth_service(config).header_provider()
@@ -1940,16 +1970,7 @@ def content_tree(
             "modules": [_content_node_to_json(node) for node in tree.modules],
         }}))
         return
-    if not tree.modules:
-        typer.echo("warning: content completeness is unknown", err=True)
-        typer.echo("No visible content was returned; completeness is unknown.")
-        return
-    def show(node: ContentNode, depth: int) -> None:
-        typer.echo(f"{'  ' * depth}{_terminal_text(node.title)} [{node.kind} {node.id}]")
-        for child in node.children:
-            show(child, depth + 1)
-    for node in tree.modules:
-        show(node, 0)
+    typer.echo(render_tree_text(tree, max_depth=max_depth, max_lines=max_lines), nl=False)
     typer.echo("warning: content completeness is unknown", err=True)
 
 
