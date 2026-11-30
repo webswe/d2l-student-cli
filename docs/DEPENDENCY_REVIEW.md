@@ -156,3 +156,15 @@ its runner.
 The launch-error fix (#34), the runtime update (#3) and the development-tools update (#2) were merged
 into `main`, in that order, as separate reviewed pull requests. Students must re-run
 `uv run playwright install chromium` after the Playwright update.
+
+## Update 2026-11-30 (final verification): what a wheel installer resolves
+
+`uv.lock` pins `typer 0.28.0` and `playwright 1.64.1`, but a wheel installed without the lock resolves
+the newest versions that satisfy the metadata. For the `0.1.0` wheel built from `main` `c711cd5`, a clean
+Python 3.12.10 (Microsoft Store build) environment resolved, among others, `typer 0.29.3`,
+`playwright 1.65.2`, `httpx 0.29.0`, `keyring 25.7.0` and `certifi 2026.11.20`. Against that unlocked set
+(Python 3.13.7, installed wheel, not `src`): 2636 passed, 10 skipped, and `scripts/acceptance_smoke.py`
+passed for both `d2l` and `d2l-student`. `pip-audit` reported no known vulnerabilities for either the
+frozen lock export or the wheel-resolved set. No constraint change was needed. A scanner result of zero
+is a point-in-time observation, not a guarantee. Playwright 1.65.x needs its own Chromium build, so the
+"run `uv run playwright install chromium` after a Playwright update" step applies to wheel users as well.
