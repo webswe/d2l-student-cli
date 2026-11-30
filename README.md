@@ -461,6 +461,9 @@ bodies, credentials, and academic content. If a fixed provider error persists
 after a fresh login, retain the error code—not the page contents—when
 reporting it.
 
+More first-run help (PowerShell versus cmd.exe, saving JSON, privacy of saved reports) is in
+[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md#windows-shells-and-saved-reports).
+
 ## Completeness and interpretation limits
 
 Retrieved records are not automatically guaranteed to be every record held by

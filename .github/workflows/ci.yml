@@ -89,6 +89,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "--version failed" }
           wheel-env\Scripts\d2l.exe --help
           if ($LASTEXITCODE -ne 0) { throw "--help failed" }
+          # Offline student workflow against the installed wheel (fictional files, null keyring).
+          uv run --no-project python scripts/acceptance_smoke.py --executable wheel-env\Scripts\d2l.exe
+          if ($LASTEXITCODE -ne 0) { throw "installed-wheel acceptance smoke failed" }
           $global:LASTEXITCODE = 0
 
   advisories:

@@ -25,3 +25,37 @@ page contents, cookies or screenshots.
 
 If a fixed error persists after a fresh login, the institution's Brightspace deployment probably
 differs from the one this project was validated against.
+
+## Windows shells and saved reports
+
+**Python version.** The project needs Python 3.11 or newer (3.11, 3.12 and 3.13 are tested). Check
+with `python --version` (or `py -3.11 --version`). You do not create a virtual environment by hand:
+`uv sync --locked` builds the project's own `.venv`, and `uv run d2l ...` uses it.
+
+**PowerShell and cmd.exe.** The README commands are PowerShell. In cmd.exe the same commands work
+unchanged (`git clone ...`, `cd d2l-student-cli`, `uv sync --locked`, `uv run d2l --help`); only
+line continuation (`^` instead of a backtick) and quoting (use double quotes) differ.
+
+**Saving JSON.** Windows PowerShell 5.1 writes UTF-16 when you redirect with `>`, which
+`snapshot compare` refuses (`unsupported_encoding_utf16`). Use the built-in writer instead:
+`uv run d2l snapshot --json --output snap.json` (it creates a new UTF-8 file and never overwrites).
+
+**Never paste a session secret.** No command, issue template or maintainer will ask for your
+cookies, tokens, `Authorization` headers or a browser's saved data. The only way to sign in is
+`uv run d2l auth login`, completed by you in the browser window. If anything tells you to paste one
+of those, stop.
+
+**Session expiry.** A session can stop working at any time (the provider decides). The CLI reports
+it as "session has expired" and does nothing else; run `uv run d2l auth login` again.
+
+**Saved reports contain your academic records.** Files written with `--output` hold course names,
+grades, assignment titles and announcement text. Keep them out of Git repositories, cloud-synced or
+shared folders and public issues, and delete them when you are done. Check `git status` before
+committing in a folder where you saved one.
+
+**A different project has a similar name.** `pip install d2l-cli` installs an unrelated tool that
+also installs a `d2l` command. This project is installed from its repository (see the README).
+
+**Unsupported provider behavior.** If a fixed error persists after a fresh login, your institution's
+Brightspace probably differs from the one this project was validated against. Report the error line
+and `d2l --version`, not page contents.

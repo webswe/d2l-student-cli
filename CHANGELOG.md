@@ -5,6 +5,9 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `scripts/acceptance_smoke.py` and an offline fictional student-workflow test; CI now runs the
+  smoke against the installed wheel. Troubleshooting gains Windows-shell and saved-report privacy notes.
+
 - Local display filters for the cross-course views: `--search`, `--source-status`,
   `--items-per-course`, `assignments dashboard --limit` and `--sort name`. They never change
   completeness, partial status or observed counts, and unfiltered JSON is unchanged.
