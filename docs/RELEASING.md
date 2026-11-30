@@ -32,6 +32,9 @@ file), and builds a second time to confirm both artifacts are byte-identical. Ru
 `uv build` twice locally and compare checksums before an owner-approved release. The index name
 `d2l-cli` belongs to an unrelated project; see [DISTRIBUTION_NAMING.md](DISTRIBUTION_NAMING.md)
 before any publication. Nothing in this repository publishes automatically.
+The current audit, rename rehearsal and first-release conditions are in
+[RELEASE_CANDIDATE_AUDIT.md](RELEASE_CANDIDATE_AUDIT.md); how to merge without surprising attribution is in
+[MERGE_AUTHORSHIP.md](MERGE_AUTHORSHIP.md).
 
 ## Offline acceptance checklist
 
