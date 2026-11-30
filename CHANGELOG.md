@@ -7,9 +7,10 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 No changes yet.
 
-## 0.1.0 (release date pending)
+## 0.1.0 (2026-11-30)
 
-First public version. The date is added only when the owner approves the final release commit.
+First public version. 2026-11-30 is the proposed release date approved for the changelog; the version is not
+published, tagged or released until the owner separately approves each of those steps.
 
 ### Commands and views
 

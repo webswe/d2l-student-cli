@@ -3,7 +3,7 @@
 ## Supported versions
 
 Security fixes are developed on the latest `main` branch. The first public version is 0.1.0
-(release date pending). This is a personal project, so older releases do not receive a
+(proposed release date 2026-11-30; not yet published). This is a personal project, so older releases do not receive a
 guaranteed support window. Fixes ship as a new version; published tags are never
 moved, and affected versions are named in the changelog.
 

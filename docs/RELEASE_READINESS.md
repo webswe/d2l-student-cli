@@ -15,8 +15,11 @@ public PyPI lookup on that date and must be re-checked before any decision.
 > gates" sections below describe the 2026-11-28 state: CI and the final-verification run compare two builds (byte-identical;
 > see [RELEASING.md](RELEASING.md)), `d2l-student-cli` returned
 > HTTP 404 on 2026-11-30 (an observation, not a reservation), and the changelog is folded into a single
-> `0.1.0 (release date pending)` section. Still owner actions: the changelog date, the tag, any index
+> `0.1.0 (release date pending)` section. Still owner actions: the tag, any index
 > upload, the GitHub Release and the first supervised provider validation.
+
+> **Update 2026-11-30 (Session IX):** the changelog heading is dated `0.1.0 (2026-11-30)` in a separate release-preparation
+> pull request. Dating it does not tag, publish or release anything; those remain separate owner approvals.
 
 ## Summary
 
@@ -28,7 +31,7 @@ public PyPI lookup on that date and must be re-checked before any decision.
 | **Distribution name** | `d2l-cli` is **already registered on PyPI** by an unrelated project (v0.3.0, "Read-only CLI client for D2L Brightspace student APIs, built for AI agents") | **Yes** |
 | Live provider evidence | One institution only; many features offline-tested only | Not for a beta; must be stated |
 | Platform | Windows only (Credential Manager); CI is Windows | Must be stated |
-| Version/date | `0.1.0`, changelog date pending, no tag, no release | Owner action |
+| Version/date | `0.1.0`, changelog proposed as 2026-11-30 (Session IX), no tag, no release | Owner action |
 
 ## Package-name collision
 
