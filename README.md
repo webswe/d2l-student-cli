@@ -1,4 +1,4 @@
-# d2l-cli
+# d2l-student-cli
 
 A personal, GET-only command-line tool for **your own** Brightspace/D2L
 student account, currently built and tested against Kennesaw State
@@ -30,12 +30,14 @@ tools. It cannot change anything in Brightspace.
 
 Supported environments and limits are listed in the table above and in the sections below.
 
-**Names.** The GitHub repository is `d2l-student-cli`. The Python distribution (as shown by
-`pip`/`uv`) is `d2l-cli`, the import package is `d2l_cli`, and the command is `d2l`
-(`d2l-student` is an identical alias that cannot clash with another tool's `d2l` command).
+**Names.** The GitHub repository and the Python distribution (as shown by `pip`/`uv`) are both
+`d2l-student-cli`. The import package is `d2l_cli`, and the commands are `d2l` and `d2l-student`
+(an identical alias that cannot clash with another tool's `d2l` command). `d2l --version` prints the
+product name `d2l-cli` followed by the installed version.
 
-> **Do not run `pip install d2l-cli`.** This project is not on PyPI, and that name on PyPI belongs
-> to a different, unrelated project (which also installs a `d2l` command). Install only from this
+> **Do not run `pip install d2l-cli`.** That name on PyPI belongs to a different, unrelated project
+> (which also installs a `d2l` command). This project is **not published on PyPI**; do not assume
+> `pip install d2l-student-cli` works until a release is announced here. Install only from this
 > repository as described below. See [docs/DISTRIBUTION_NAMING.md](docs/DISTRIBUTION_NAMING.md).
 
 ## Prerequisites

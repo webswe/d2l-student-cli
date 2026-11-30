@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -130,10 +131,30 @@ def main(argv: list[str] | None = None) -> int:
         before = sorted(p.name for p in work.iterdir())
 
         r = smoke.run("--version")
+        banner = r.stdout.strip().split()
         smoke.check(
-            "--version prints the application version",
-            r.returncode == 0 and r.stdout.startswith("d2l-cli "),
+            "--version prints a real installed version, never 'unknown'",
+            r.returncode == 0
+            and len(banner) == 2
+            and banner[0] == "d2l-cli"
+            and re.fullmatch(r"\d+\.\d+\.\d+\S*", banner[1]) is not None,
         )
+        alias = executable.with_name("d2l-student" + executable.suffix)
+        if executable.stem == "d2l" and alias.is_file():
+            alias_run = subprocess.run(  # noqa: S603 - fixed argv for a local console script
+                [str(alias), "--version"],
+                cwd=work,
+                env=_env(),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=TIMEOUT_SECONDS,
+                check=False,
+            )
+            smoke.check(
+                "d2l-student reports the same version as d2l",
+                alias_run.returncode == 0 and alias_run.stdout == r.stdout,
+            )
         r = smoke.run("--help")
         smoke.check("--help works", r.returncode == 0 and "diagnostics" in r.stdout)
         r = smoke.run("setup")

@@ -5,6 +5,10 @@ assessment only. **Nothing was renamed, tagged, published or released**, and no
 approval is implied. Package-name facts below came from one unauthenticated
 public PyPI lookup on that date and must be re-checked before any decision.
 
+> **Update 2026-11-30:** the distribution was renamed to `d2l-student-cli` (see
+> [DISTRIBUTION_NAMING.md](DISTRIBUTION_NAMING.md)); statements below about the name `d2l-cli` describe the
+> state on the assessment date.
+
 ## Summary
 
 | Area | State | Blocking? |
