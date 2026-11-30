@@ -36,7 +36,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from d2l_cli.client.errors import SSOLoginFailedError
+from d2l_cli.client.errors import BrowserLaunchError, SSOLoginFailedError
 from d2l_cli.client.http import _origin_of, _parse_base_url
 from d2l_cli.client.session_expiry import is_login_route_url
 from d2l_cli.secret import SecretStr
@@ -83,8 +83,6 @@ class BrowserAuthResult:
 class _PageLike(Protocol):
     def goto(self, url: str, *, wait_until: str) -> object: ...
     def wait_for_url(self, url: Callable[[str], bool], *, timeout: float) -> None: ...
-
-
 
 
 class _ContextLike(Protocol):
@@ -153,6 +151,13 @@ def _cookie_record_from_raw(raw: dict[str, Any]) -> CookieRecord:
     )
 
 
+_BROWSER_LAUNCH_MESSAGE = (
+    "could not start the login browser. Browser binaries are installed separately and must be "
+    "reinstalled after a Playwright update: run 'uv run playwright install chromium', "
+    "then try again"
+)
+
+
 def _print_login_instructions(base_url: str) -> None:
     print(
         "Browser window opened. Complete your institution's normal SSO "
@@ -185,7 +190,11 @@ class BrowserAuth:
         origin = _origin_of(_parse_base_url(base_url))
 
         with self._playwright_factory() as p:
-            browser = p.chromium.launch(headless=self._headless)
+            try:
+                browser = p.chromium.launch(headless=self._headless)
+            except Exception:
+                # Deliberately broad and fixed: Playwright's error text names local paths.
+                raise BrowserLaunchError(_BROWSER_LAUNCH_MESSAGE) from None
             try:
                 context = browser.new_context()
                 try:
@@ -227,5 +236,3 @@ class BrowserAuth:
                 "Brightspace origin after login completed"
             )
         return BrowserAuthResult(base_url=base_url, cookies=cookies)
-
-

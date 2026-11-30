@@ -30,6 +30,13 @@ class NetworkUnavailableError(D2LError):
     """The request could not reach the provider (DNS/connection/timeout)."""
 
 
+class BrowserLaunchError(D2LError):
+    """The login browser could not be started (for example, its binaries are not installed).
+
+    The message is fixed: the underlying error text can contain local file paths and is never kept.
+    """
+
+
 class TLSVerificationError(D2LError):
     """A TLS handshake/certificate error occurred. Never suppressed or bypassed."""
 
