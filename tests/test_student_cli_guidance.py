@@ -241,3 +241,74 @@ def test_unknown_command_and_invalid_flag_are_usage_errors() -> None:
     assert flag.exit_code == 2 and "No such option" in flag.stderr
     missing = runner.invoke(cli.app, ["content", "tree"])
     assert missing.exit_code == 2 and "--course" in missing.stderr
+
+
+# ------------------------------------------------------------------ course-count limit
+
+
+class ManyCourses:
+    """A snapshot service backed by 15 active courses and the real selection rules."""
+
+    def __init__(self) -> None:
+        from d2l_cli.snapshot_service import SnapshotService
+
+        self.reads = 0
+        values = [course(str(i), f"C{i:03d}", f"Course {i}") for i in range(1, 16)]
+
+        class Reader:
+            def __getattr__(inner, name: str) -> object:  # noqa: N805
+                def read(*_: object) -> object:
+                    self.reads += 1
+                    raise AssertionError("no per-course read may happen past the limit")
+
+                return read
+
+        self.service = SnapshotService(Courses(values), Reader(), Reader(), Reader())
+
+    def get_snapshot(self, **kwargs: object) -> object:
+        return self.service.get_snapshot(**kwargs)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["student", "overview"],
+        ["grades", "overview"],
+        ["assignments", "dashboard"],
+        ["announcements", "overview"],
+        ["snapshot"],
+    ],
+)
+def test_too_many_courses_says_what_happened_and_how_to_proceed(
+    wired: Courses, monkeypatch: pytest.MonkeyPatch, argv: list[str]
+) -> None:
+    many = ManyCourses()
+    monkeypatch.setattr(cli, "_build_snapshot_service", lambda *_: many)
+    result = runner.invoke(cli.app, argv)
+    assert result.exit_code == 1 and result.stdout == "" and many.reads == 0
+    assert "15 courses were selected but --max-courses is 10" in result.stderr
+    assert "no course was read" in result.stderr
+    assert "--max-courses" in result.stderr and "--course" in result.stderr
+    assert "normalized data is invalid" not in result.stderr
+
+
+def test_raising_the_limit_to_fit_works_and_the_message_names_the_ceiling(
+    wired: Courses, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from d2l_cli.course_guidance import course_limit_message
+    assert "up to 20" in course_limit_message(15, 10)
+    beyond = course_limit_message(25, 20)
+    assert "more than the maximum of 20" in beyond and "narrow" in beyond
+
+
+def test_other_value_errors_keep_the_generic_message(
+    wired: Courses, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Broken:
+        def get_snapshot(self, **_: object) -> object:
+            raise ValueError("something unrelated")
+
+    monkeypatch.setattr(cli, "_build_snapshot_service", lambda *_: Broken())
+    result = runner.invoke(cli.app, ["grades", "overview"])
+    assert result.exit_code == 1
+    assert "course selection or normalized data is invalid" in result.stderr

@@ -97,7 +97,7 @@ from d2l_cli.content_view import (
     MAX_LINES_CEILING,
     render_tree_text,
 )
-from d2l_cli.course_guidance import NUMERIC_ID_HINT, course_error_message
+from d2l_cli.course_guidance import NUMERIC_ID_HINT, course_error_message, course_limit_message
 from d2l_cli.course_resolver import (
     CourseResolutionError,
     CourseResolver,
@@ -146,7 +146,12 @@ from d2l_cli.snapshot_compare import (
     load_snapshot_document,
     render_comparison_text,
 )
-from d2l_cli.snapshot_service import SOURCES, Snapshot, SnapshotService
+from d2l_cli.snapshot_service import (
+    SOURCES,
+    CourseLimitExceededError,
+    Snapshot,
+    SnapshotService,
+)
 from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 from d2l_cli.text_search import validate_search_text
@@ -926,6 +931,8 @@ def academic_snapshot(
         )
     except D2LError as exc:
         _fail(json_output=json_output, message=str(exc))
+    except CourseLimitExceededError as exc:
+        _fail(json_output=json_output, message=course_limit_message(exc.selected, exc.limit))
     except ValueError:
         _fail(json_output=json_output, message="snapshot scope or normalized data is invalid")
 
@@ -2237,6 +2244,8 @@ def _run_academic_view(
         _fail(json_output=json_output, message=course_error_message(exc, _terminal_text))
     except D2LError as exc:
         _fail(json_output=json_output, message=str(exc))
+    except CourseLimitExceededError as exc:
+        _fail(json_output=json_output, message=course_limit_message(exc.selected, exc.limit))
     except ValueError:
         _fail(json_output=json_output, message="course selection or normalized data is invalid")
 

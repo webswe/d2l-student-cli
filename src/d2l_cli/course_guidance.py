@@ -49,3 +49,20 @@ def course_error_message(exc: CourseResolutionError, clean: Callable[[str], str]
             "pass the numeric course id, or a more specific code or name"
         )
     return _GUIDANCE.get(str(exc), str(exc))
+
+
+MAX_COURSES_CEILING = 20
+
+
+def course_limit_message(selected: int, limit: int) -> str:
+    """Explain a too-large course selection. Nothing was read when this is shown."""
+    base = f"{selected} courses were selected but --max-courses is {limit}; no course was read. "
+    if selected > MAX_COURSES_CEILING:
+        return (
+            base + f"That is more than the maximum of {MAX_COURSES_CEILING}: narrow the selection "
+            "with --course <id, code or name> (repeatable)."
+        )
+    return (
+        base + f"Raise --max-courses (up to {MAX_COURSES_CEILING}; more courses mean more "
+        "provider reads), or narrow the selection with --course."
+    )
