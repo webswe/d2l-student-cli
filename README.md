@@ -149,8 +149,9 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l auth login` | Opens an isolated browser; you complete your institution's normal SSO/MFA by hand. The session is verified with one read-only request and stored securely only if Brightspace accepts it. |
 | `uv run d2l auth status` | Reports whether the stored session is accepted by Brightspace right now (it makes one real read-only request; local presence alone is not "authenticated"). |
 | `uv run d2l courses list` | Lists your enrolled courses (tab-separated: code, name, semester). |
+| `uv run d2l courses list --ids` | Same text listing with the numeric course id added as a **first** column (id, code, name, semester). Optional; the default listing and `--json` are unchanged. |
 | `uv run d2l courses list --json` | Same, as JSON on stdout: `{"courses": [...]}`. |
-| `d2l courses resolve <query> [--json]` | Find one active, accessible course by exact id/code/name, then unambiguous prefix or substring. Ambiguity is an error. |
+| `d2l courses resolve <query> [--json] [--explain]` | Find one active, accessible course by exact id/code/name, then unambiguous prefix or substring. Ambiguity is an error. Prints `id`, `code`, `name`; `--explain` (text only) also prints which rule matched (`matched by: exact course code`) on stderr, leaving stdout unchanged. |
 | `d2l content tree --course <id> [--json]` | Show visible modules and topics without downloading files. `content toc` is an alias. Completeness is unknown. |
 | `uv run d2l assignments list --course <id>` | Lists a course's assignments (tab-separated: name, status, score, due). |
 | `uv run d2l assignments list --course <id> --json` | Same, as JSON on stdout: `{"assignments": [...]}`. |
