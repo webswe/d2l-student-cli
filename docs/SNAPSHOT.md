@@ -26,7 +26,8 @@ course limit is 10; the allowed range is 1 through 20. The command lists
 courses once and selects accessible active courses by default. `--all-courses`
 also selects inactive accessible courses. If selected courses exceed the limit,
 the command exits 1 before making per-course reads; increase the explicit
-limit or use the existing single-course commands. The course list must have
+limit (the message says how many courses were selected and that none was read) or use the existing
+single-course commands. The course list must have
 unique, ASCII decimal IDs. An invalid or repeated course ID aborts the snapshot.
 
 On successful reads, stdout is one UTF-8 JSON object followed by a newline.
