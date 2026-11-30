@@ -5,6 +5,10 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `auth login` now reports a browser that cannot start (for example missing Chromium binaries, which must be
+  reinstalled after a Playwright update) as a fixed `error:` with the `playwright install chromium` hint, instead
+  of an uncaught exception whose text could include a local profile path.
+
 - The Python distribution is now named `d2l-student-cli` (was `d2l-cli`, the name of an unrelated PyPI
   project). The import package `d2l_cli`, the `d2l` and `d2l-student` commands, the credential-store service
   name and the version (`0.1.0`) are unchanged. Not published; see
