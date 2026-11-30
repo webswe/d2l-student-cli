@@ -5,6 +5,13 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Release-candidate hardening: `docs/UPGRADING.md` (observed upgrade behavior for source checkouts, `uv tool`
+  and plain virtual environments), a first-release preparation sequence in `docs/RELEASING.md`,
+  `scripts/release_provenance.py` (artifact hashes, versions and tag/version agreement; writes and publishes
+  nothing), explicit README limits (read state, files, validation tooling, Playwright browser reinstall), and a
+  dated dependency review. The acceptance smoke's scrubbed environment now keeps `SYSTEMDRIVE` and `WINDIR`,
+  which Microsoft Store Python 3.12 needs to avoid creating a stray `%SystemDrive%` folder.
+
 - The Python distribution is now named `d2l-student-cli` (was `d2l-cli`, the name of an unrelated PyPI
   project). The import package `d2l_cli`, the `d2l` and `d2l-student` commands, the credential-store service
   name and the version (`0.1.0`) are unchanged. Not published; see

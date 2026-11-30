@@ -487,6 +487,23 @@ academic performance, grade calculations, Announcement recency, or read state.
 Text warnings go to stderr; supported JSON metadata is documented with each
 command above.
 
+## Other limits to know about
+
+- **Read state.** Brightspace may record a student-visible effect (for example "viewed") when some
+  pages or items are fetched, even by a plain GET. Which routes do this is mostly undocumented, so
+  this tool treats it as **unknown**. `discussions posts` refuses to run without an explicit
+  `--acknowledge-read-state-risk` for that reason; the flag does not remove the risk.
+- **Files.** There is no general attachment or module-file downloader. The only file retrieval is
+  `syllabus fetch` of one file you have listed, and its route is covered by offline tests only.
+- **Validation tooling.** `d2l validate ...` and the content-tree validation harness are offline
+  planning tools. Passing them is not evidence that any institution's Brightspace works.
+- **Sign-in.** You always sign in yourself in a browser window. Nothing here bypasses, stores or
+  automates your password, SSO or MFA.
+- **Upgrading Playwright.** The login browser is a separate download that is tied to the Playwright
+  version. After `uv sync` changes the Playwright version, run `uv run playwright install chromium`
+  again; until then `auth login` cannot start its browser and attempts no login. See
+  [docs/UPGRADING.md](docs/UPGRADING.md).
+
 ## Version and release status
 
 This project is pre-release. Release history is recorded in
