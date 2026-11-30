@@ -86,4 +86,7 @@ withdrawing approval. Never automate SSO or MFA; the owner logs in manually firs
 | On failure | record the failure class; do not retry, probe other versions, or widen scope |
 | Unlocks | Moves `content_toc` and `syllabus_discovery` from `offline_verified` to a dated, tenant-scoped observation, and informs the file-route gate |
 
+The full acceptance procedure, measured request behavior and offline harness are in
+[CONTENT_TOC_VALIDATION](CONTENT_TOC_VALIDATION.md).
+
 Nothing in this document, the tooling or the session that produced it has approved this scope.

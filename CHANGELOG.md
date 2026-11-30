@@ -5,6 +5,10 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Optional hard request budget on the HTTP client (`max_requests`, default unlimited; a refused request is
+  never sent). Adds an unwired offline harness and acceptance procedure for the first supervised validation
+  target, `content_toc`, with a measured two-request ceiling ([docs/CONTENT_TOC_VALIDATION.md](docs/CONTENT_TOC_VALIDATION.md)).
+  Evidence gains `unknown` status and `unexpected_error` response values.
 - Validation manifest hardening: a manifest can no longer drop completeness questions, redaction
   requirements or baseline limitations (it could before). The discussions inventory entry now lists the
   topics and posts routes as explicit exclusions, and a test ties every inventory route to provider source.

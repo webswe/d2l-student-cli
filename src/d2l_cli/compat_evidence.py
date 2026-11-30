@@ -49,10 +49,12 @@ RESPONSE_CLASSES = (
     "oversized",
     "timeout",
     "network_error",
+    "unexpected_error",
     "not_attempted",
 )
 _SUCCESS = {"success_json", "success_html", "success_bytes"}
-STATUS_CLASSES = ("2xx", "3xx", "4xx", "5xx", "none")
+# "none": no response was received; "unknown": a response arrived but its status was not recorded.
+STATUS_CLASSES = ("2xx", "3xx", "4xx", "5xx", "none", "unknown")
 TRI_STATE = ("yes", "no", "unknown")
 PARSER_OUTCOMES = ("compatible", "incompatible", "not_run")
 RESULT_SHAPES = ("non_empty", "empty", "not_applicable")
