@@ -5,6 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Attachment safety hardening (no download capability added): same-origin references now refuse
+  `..;` path-parameter segments, encoded control characters, `%uXXXX`, overlong UTF-8 and a third
+  encoding layer; direct file names refuse bidi/format characters, `aux .pdf`-style reserved names,
+  `COM¹`-style superscript devices and over-long names. Adds an unwired, offline-only
+  download pipeline and the evidence gates for any future file command
+  ([docs/ATTACHMENT_READINESS.md](docs/ATTACHMENT_READINESS.md)).
 - `d2l-student` console command, identical to `d2l`, for environments where another tool also installs `d2l`.
   Tests no longer hard-code the distribution name, and a guard checks the import package survives a rename.
 
