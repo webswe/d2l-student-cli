@@ -18,6 +18,7 @@ from d2l_cli.models.course import Course
 from tests.test_academic_views_cli import build, course
 
 runner = CliRunner()
+RLO = chr(0x202E)  # right-to-left override, built without a literal bidi character
 
 
 def mk(
@@ -97,10 +98,10 @@ def test_ids_flag_leaves_json_byte_identical(monkeypatch: pytest.MonkeyPatch) ->
 def test_ids_listing_sanitizes_hostile_and_keeps_non_latin_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    hostile = mk("12\x1b[31m3", "C\x07S", "课程 ‮evil\x1b[2J", "秋 2026")
+    hostile = mk("12\x1b[31m3", "C\x07S", "课程 " + RLO + "evil\x1b[2J", "秋 2026")
     wire(monkeypatch, [hostile])
     out = runner.invoke(cli.app, ["courses", "list", "--ids"]).stdout
-    assert "\x1b" not in out and "\x07" not in out and "‮" not in out
+    assert "\x1b" not in out and "\x07" not in out and "" + RLO + "" not in out
     assert "课程" in out and out.count("\t") == 3
 
 
