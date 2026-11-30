@@ -5,7 +5,14 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
-No changes yet.
+- Fixed: human-readable output no longer crashes with an uncaught `UnicodeEncodeError` traceback when stdout
+  or stderr use a code page or pipe that cannot encode a character (for example the em dash in report
+  headings, or non-Latin course names, on a legacy Windows code page). Unencodable characters now print as
+  `?`. JSON output is unaffected: it is ASCII-only and lossless.
+- `d2l diagnostics` text output now ends with "Next steps" that say how to fix an invalid
+  `D2L_CLI_BASE_URL`, reinstall missing dependencies, handle an unsupported Python or platform, install the
+  Chromium browser, and what the command did not verify (a stored or valid session, site compatibility).
+  The hints are text only and never print a path, credential or the rejected URL; `--json` is unchanged.
 
 ## 0.1.0 (2026-11-30)
 
