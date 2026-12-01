@@ -641,9 +641,17 @@ def _render(payload: dict[str, Any], *, markdown: bool) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+def _render_dispatch(payload: dict[str, Any], *, markdown: bool) -> str:
+    if payload["kind"] == "assignments_plan":
+        from d2l_cli.assignment_plan import render_plan  # local import: plan builds on this module
+
+        return render_plan(payload, markdown=markdown)
+    return _render(payload, markdown=markdown)
+
+
 def render_view_text(payload: dict[str, Any]) -> str:
-    return _render(payload, markdown=False)
+    return _render_dispatch(payload, markdown=False)
 
 
 def render_view_markdown(payload: dict[str, Any]) -> str:
-    return _render(payload, markdown=True)
+    return _render_dispatch(payload, markdown=True)

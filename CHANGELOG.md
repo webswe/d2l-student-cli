@@ -5,6 +5,13 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l assignments plan` (new, read-only): regroups the assignments already read for the dashboard by
+  displayed due calendar date (`--group-by date`, default) or by course, with a separate "date not
+  recognized" section, a recognized/unrecognized summary, `--due-date`, `--search`, `--source-status`,
+  `--limit`, text, Markdown and a new `assignments_plan` v1 JSON envelope. Dates are provider-displayed,
+  timezone-naive wall-clock values grouped as displayed and never compared with the system clock, so there
+  is no due-today, overdue or late wording. Failed course reads are reported as failed, not empty. No
+  additional provider request is made and existing dashboard output and JSON are unchanged.
 - Test-source hygiene: literal bidirectional-override, zero-width and control characters in 12 test files
   were replaced by explicit escapes (each file's syntax tree was verified identical, and the suite result is
   unchanged), and a guard test now fails if one reappears in `src`, `tests` or `scripts`. No runtime change.
