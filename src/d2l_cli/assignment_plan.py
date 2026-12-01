@@ -157,6 +157,8 @@ def assignments_plan_json(
 
 
 def render_plan(payload: dict[str, Any], *, markdown: bool) -> str:
+    if payload.get("summary_only"):
+        return _render_summary(payload, markdown=markdown)
     esc = inert_markdown_text if markdown else terminal_field
     out: list[str] = []
 
@@ -268,3 +270,58 @@ def render_plan(payload: dict[str, Any], *, markdown: bool) -> str:
                 "assignment(s) were hidden by them (not a sign that none exist)."
             )
     return "\n".join(out).rstrip() + "\n"
+
+
+def _render_summary(payload: dict[str, Any], *, markdown: bool) -> str:
+    """One line per course (course grouping only): counts, displayed date range, completeness."""
+    esc = inert_markdown_text if markdown else terminal_field
+    out: list[str] = []
+    out.append(
+        "# Assignment plan summary (displayed due dates)"
+        if markdown
+        else "Assignment plan summary (displayed due dates)"
+    )
+    if markdown:
+        out.append("")
+    out.append(f"Generated: {payload['generated_at']}")
+    result = "partial - some reads failed" if payload["partial"] else "all requested reads returned"
+    out.append(f"Result: {result}")
+    out.append("Completeness: provider-wide totals are unverified; counts are observed only.")
+    out.append(
+        f"Showing {payload['shown_item_count']} of {payload['observed_assignment_count']} "
+        f"observed assignment(s) across {len(payload['courses'])} course(s): "
+        f"{payload['recognized_due_date_count']} with a recognized displayed due date on "
+        f"{payload['distinct_displayed_date_count']} distinct date(s), "
+        f"{payload['unrecognized_due_date_count']} with none."
+    )
+    if payload["omitted_by_limit"]:
+        out.append(f"{payload['omitted_by_limit']} matching assignment(s) omitted by --limit.")
+    out.append(payload["due_date_note"])
+    out.append("")
+    for group in payload["groups"]:
+        ref = group["course"]
+        name = f"{esc(ref['code'])} — {esc(ref['name'])}"
+        if group["source"]["status"] != "success":
+            out.append(
+                f"- {name}: read failed ({group['source']['error_code'] or 'unknown error'}); "
+                "not the same as empty"
+            )
+            continue
+        dates = [d["displayed_date"] for d in group["date_groups"]]
+        span = (
+            "no recognized displayed date"
+            if not dates
+            else (dates[0] if dates[0] == dates[-1] else f"{dates[0]} to {dates[-1]}")
+        )
+        out.append(
+            f"- {name}: {group['shown_item_count']} shown "
+            f"({group['recognized_due_date_count']} dated on "
+            f"{group['distinct_displayed_date_count']} date(s), "
+            f"{group['unrecognized_due_date_count']} not recognized); displayed dates: {span}; "
+            f"completeness {esc(group['source']['completeness'])}"
+        )
+    if not payload["groups"]:
+        out.append("No selected accessible courses were returned.")
+    out.append("")
+    out.append("Run without --summary to see each assignment.")
+    return "\n".join(out) + "\n"

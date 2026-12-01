@@ -181,12 +181,12 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l snapshot --json` | Emits a bounded, versioned academic snapshot with per-source statuses. |
 | `uv run d2l snapshot --format markdown` | Renders that same bounded snapshot as a safe Markdown report. |
 | `uv run d2l snapshot --json --output snap.json` | Writes the snapshot to a **new** local file (never overwrites). See docs/REPORT_EXPORT.md. |
-| `uv run d2l snapshot inspect snap.json [--course <c>] [--source <s>] [--search TEXT] [--json]` | Explore one saved snapshot offline: course and source states, records and local search. No login or network. See docs/SNAPSHOT_INSPECT.md. |
+| `uv run d2l snapshot inspect snap.json [--course <c>] [--source <s>] [--search TEXT] [--summary] [--json]` | Explore one saved snapshot offline: course and source states, records and local search. No login or network. See docs/SNAPSHOT_INSPECT.md. |
 | `uv run d2l snapshot compare old.json new.json [--json \| --summary]` | Offline comparison of two saved snapshots; no login or network. See docs/SNAPSHOT_COMPARE.md. |
 | `uv run d2l validate inventory\|preflight\|report` | Offline provider-validation planning and redacted evidence summaries; no login, network or live checks. See docs/VALIDATION_PROTOCOL.md. |
 | `uv run d2l grades overview [--json] [--course <q>]` | Displayed grade rows across courses; never calculates a final grade. See docs/ACADEMIC_VIEWS.md. |
-| `uv run d2l academic search --query TEXT [--source content] [--course <c>] [--json]` | Find a title across assignments, grade items, announcements and (opt-in) course content. Local matching; no match does not prove absence. |
-| `uv run d2l assignments plan [--json] [--group-by date\|course] [--due-date recognized]` | Assignments grouped by displayed due date (or course), with a separate "date not recognized" section; no due/overdue/late claims. |
+| `uv run d2l academic search --query TEXT [--source content] [--course <c>] [--group-by source] [--title-only] [--json]` | Find a title across assignments, grade items, announcements and (opt-in) course content. Local matching; no match does not prove absence. |
+| `uv run d2l assignments plan [--json] [--group-by date\|course] [--due-date recognized] [--summary]` | Assignments grouped by displayed due date (or course), with a separate "date not recognized" section; no due/overdue/late claims. |
 | `uv run d2l assignments dashboard [--json] [--sort due] [--due-date recognized]` | Assignments across courses with displayed due dates; no overdue/complete labels. |
 | `uv run d2l grades overview --search quiz --items-per-course 5` | Local, case-insensitive filter of already-read rows; also `--source-status` and, for assignments, `--sort name --limit N`. |
 | `uv run d2l announcements overview [--json] [--items-per-course N]` | Announcements across courses, bounded, in provider order (not newest-first). |

@@ -210,6 +210,13 @@ and `groups[]` entries gain `shown_item_count`, `recognized_due_date_count`,
 unchanged). The counts cover only the rows shown after filters and `--limit`; a course whose read failed has
 no workload line and is listed as failed, never as empty.
 
+`--summary` (text and Markdown only; `--json` is refused with exit 2) prints a one-line-per-course digest for
+plans over many courses - rows shown, rows with a recognized displayed due date and on how many distinct dates,
+rows with none, the displayed date range (`2026-12-01 to 2026-12-09`, a label for wall-clock dates, not a
+deadline window) and the saved completeness - plus the same totals line, `partial` result and date caveat.
+Course grouping is implied; the filters, `--limit` and `--output` apply unchanged, a course whose read failed is
+listed as failed rather than empty, and no extra provider read is made.
+
 A one-course plan is `d2l assignments plan --course BIO200 --group-by course`. `--output PATH` exports the
 same report through the shared exclusive exporter (no overwrite, extension must match the format, no UNC or
 device names, no link parents, bounded UTF-8, validated before credentials or any provider read, no file when
@@ -230,6 +237,8 @@ already return. It is not one of the four overview views and has its own envelop
 | `--source` | `assignments`, `grades`, `announcements` or `content`, repeatable, each at most once. **Default: assignments, grades and announcements.** `content` is opt-in because it adds one table-of-contents read per selected course. |
 | `--course`, `--max-courses`, `--all-courses` | Same bounded course selection as the other views. |
 | `--limit` | 1-200, default 50. Bounds output only; `matched_count` reports every match. |
+| `--group-by` | Optional `course` or `source`. `source` arranges the text/Markdown report by source: each section shows courses read ok and failed, the saved completeness, the per-course failures, and every match with its course code. With either value the JSON gains `group_by` and `groups[]` (per course: `course`, `matched_count`, `returned_count`; per source: `source`, `matched_count`, `returned_count`, `courses_succeeded`, `courses_failed`, `completeness[]`). `results[]` keeps its canonical order, so grouping never changes which matches are returned or the `--limit` cut. Without `--group-by` the output is unchanged. |
+| `--title-only` | Do not match announcement bodies (assignments, grades and content already match titles only). JSON gains `title_only: true`. |
 | `--format`, `--json`, `--output` | Text or Markdown, the JSON envelope, and the existing exclusive report export. |
 
 Validation runs before configuration, credentials or the network (exit 2). Matching targets the assignment

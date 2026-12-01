@@ -187,6 +187,7 @@ from d2l_cli.snapshot_inspect import (
     CourseSelectionError,
     inspect_json,
     render_inspection,
+    render_inspection_summary,
 )
 from d2l_cli.snapshot_service import (
     SOURCES,
@@ -1077,6 +1078,9 @@ def snapshot_inspect_command(
         "--show-body-previews",
         help="Also show a bounded, sanitized preview of matching announcement bodies.",
     ),
+    summary: bool = typer.Option(
+        False, "--summary", help="Text/Markdown only: a concise digest instead of records."
+    ),
     output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Explore one saved snapshot offline (no login, no network, no credentials, no writes)."""
@@ -1087,6 +1091,8 @@ def snapshot_inspect_command(
         _usage_error(f"--limit must be between 1 and {INSPECT_MAX_LIMIT}")
     if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
         _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    if summary and json_output:
+        _usage_error("--summary is a text digest and cannot be combined with --json")
     folded: str | None = None
     if search is not None:
         try:
@@ -1114,10 +1120,8 @@ def snapshot_inspect_command(
     if json_output:
         _emit_report(json.dumps(payload) + "\n", destination=destination)
     else:
-        _emit_report(
-            render_inspection(payload, markdown=output_format == "markdown"),
-            destination=destination,
-        )
+        render = render_inspection_summary if summary else render_inspection
+        _emit_report(render(payload, markdown=output_format == "markdown"), destination=destination)
 
 
 @validate_app.command("inventory")
@@ -2572,16 +2576,34 @@ def assignments_plan(
         int | None,
         typer.Option("--limit", help=f"Maximum assignments shown (1-{MAX_DASHBOARD_LIMIT})."),
     ] = None,
+    summary: bool = typer.Option(
+        False, "--summary", help="Text/Markdown only: one line per course instead of each item."
+    ),
     output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Plan view: assignments grouped by displayed due date. Never says due, overdue or late."""
     if group_by not in {"date", "course"}:
         _usage_error("--group-by must be date or course")
+    if summary and json_output:
+        _usage_error("--summary is a text digest and cannot be combined with --json")
     filters = _view_filters(search, source_status)
     if limit is not None and not 1 <= limit <= MAX_DASHBOARD_LIMIT:
         _usage_error(f"--limit must be between 1 and {MAX_DASHBOARD_LIMIT}")
     if due_date not in {"any", "recognized", "unrecognized"}:
         _usage_error("--due-date must be any, recognized, or unrecognized")
+
+    def build_plan(snap: Snapshot) -> dict[str, Any]:
+        plan = assignments_plan_json(
+            snap,
+            group_by="course" if summary else group_by,  # type: ignore[arg-type]
+            due_filter=due_date,  # type: ignore[arg-type]
+            filters=filters,
+            limit=limit,
+        )
+        if summary:
+            plan["summary_only"] = True  # render hint only; --json is refused with --summary
+        return plan
+
     _run_academic_view(
         sources=("assignments",),
         json_output=json_output,
@@ -2589,13 +2611,7 @@ def assignments_plan(
         course=course or [],
         max_courses=max_courses,
         all_courses=all_courses,
-        build=lambda snap: assignments_plan_json(
-            snap,
-            group_by=group_by,  # type: ignore[arg-type]
-            due_filter=due_date,  # type: ignore[arg-type]
-            filters=filters,
-            limit=limit,
-        ),
+        build=build_plan,
         output=output,
     )
 
@@ -2697,6 +2713,16 @@ def academic_search(
     limit: int = typer.Option(
         SEARCH_DEFAULT_LIMIT, "--limit", help=f"Maximum matches shown (1-{SEARCH_MAX_LIMIT})."
     ),
+    group_by: Annotated[
+        str | None,
+        typer.Option(
+            "--group-by",
+            help="course or source: add per-group counts (JSON) / group the report by source.",
+        ),
+    ] = None,
+    title_only: bool = typer.Option(
+        False, "--title-only", help="Do not match announcement bodies; match titles only."
+    ),
     output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Find a title across assignments, grades, announcements and (opt-in) course content.
@@ -2711,6 +2737,8 @@ def academic_search(
         )
     if not 1 <= limit <= SEARCH_MAX_LIMIT:
         _usage_error(f"--limit must be between 1 and {SEARCH_MAX_LIMIT}")
+    if group_by not in (None, "course", "source"):
+        _usage_error("--group-by must be course or source")
     try:
         folded = validate_search_text(query)
     except ValueError:
@@ -2739,6 +2767,7 @@ def academic_search(
             active_only=not all_courses,
             max_courses=max_courses,
             course_queries=queries,
+            title_only=title_only,
         )
     except CourseResolutionError as exc:
         _fail(json_output=json_output, message=course_error_message(exc, _terminal_text))
@@ -2751,7 +2780,7 @@ def academic_search(
 
     if destination is not None and search_is_total_failure(outcome):
         _fail(json_output=json_output, message="no report written: every requested read failed")
-    payload = search_json(outcome, limit=limit)
+    payload = search_json(outcome, limit=limit, group_by=group_by)
     if json_output:
         _emit_report(json.dumps(payload) + "\n", destination=destination)
     else:

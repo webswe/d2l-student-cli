@@ -32,6 +32,7 @@ their course, and another d2l-cli view (a document with a `kind`) is rejected. F
 | `--search` | 1-100 printable characters, case-insensitive and Unicode-folded. Matches assignment names, grade labels and announcement titles or bodies **in the file only**. |
 | `--limit` | 1-500, default 100. Bounds shown records; `matched_record_count` reports all. |
 | `--show-body-previews` | Also show a bounded (300 characters), sanitized preview of matching announcement bodies. Off by default. |
+| `--summary` | Text/Markdown only (`--json` is refused with exit 2, before the file is read). Prints a concise digest instead of records: courses in the file and selected; per selected source how many courses were read ok, failed or not requested, in how many the saved completeness is unknown, and the saved and matching record counts; records filtered out by `--search` and omitted by `--limit`; and the failed sources (at most 20 listed). It describes the saved file only, never Brightspace's current state, and a failed or not-requested source is not an empty one. Honors `--course`, `--source`, `--search`, `--limit` and `--output`. |
 | `--format text\|markdown`, `--json`, `--output PATH` | Text (default) or Markdown, the versioned JSON, and the secure exclusive export (no overwrite, `.json`/`.md`/`.txt`). |
 
 Invalid options exit 2 before the file is read.
