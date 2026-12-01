@@ -39,6 +39,13 @@ A text or Markdown `assignments dashboard` with no items says, when any selected
 that the answer is incomplete (it names how many courses were read and how many failed) instead of
 "No assignments to show."; a failed read is never presented as an empty course. JSON is unchanged.
 
+The text and Markdown dashboard also states, for the rows it shows, how many have a recognized displayed
+due date and how many have none, and, when a local filter hides every observed assignment, says how many
+were hidden instead of "No assignments to show." These lines are derived from fields already in the JSON
+(`due_date_recognized`, `observed_assignment_count`, `filters`) and add no field. Due dates stay
+timezone-naive wall-clock values (the model refuses an asserted timezone); no overdue, late or completed
+state is computed.
+
 ## Exit codes and streams
 
 * stdout carries only the report or JSON object.
@@ -98,6 +105,12 @@ printing; see [REPORT_EXPORT.md](REPORT_EXPORT.md).
 | `courses[].source` | `{status: success|failed, completeness, error_code}`; `error_code` is a stable class name, never a provider message |
 
 Courses are ordered by numeric-ID string order (existing snapshot behavior).
+
+*Compatibility decision (Session XI):* this order is part of the documented contract and of the JSON
+`courses` array, so ids such as `1, 10, 2` sort as text. It is unchanged. Brightspace org-unit ids are
+normally the same length, where text and numeric order agree, so a numeric order would help little and
+would silently reorder existing JSON for scripts and agents. A test freezes the current order; an opt-in
+ordering would need its own compatibility review.
 Within a course, records keep **provider order**; rows are never collapsed.
 
 ## `grades overview`

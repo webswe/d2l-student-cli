@@ -44,8 +44,25 @@ def validate_course_query(query: str) -> str:
     return query
 
 
+MATCH_BY_ID = "course id"
+_STAGE_LABELS = (
+    "exact course code",
+    "exact course name",
+    "unique prefix of a course code or name",
+    "unique substring of a course code or name",
+)
+
+
 def resolve_course(query: str, courses: list[Course]) -> Course:
     """Resolve by ID, code, name, prefix, then substring; never pick a tie."""
+    return resolve_course_explained(query, courses)[0]
+
+
+def resolve_course_explained(query: str, courses: list[Course]) -> tuple[Course, str]:
+    """Like :func:`resolve_course`, also naming the rule that matched (for display only).
+
+    The precedence and the refusal to pick among ties are exactly those of ``resolve_course``.
+    """
     query = validate_course_query(query)
     key = _key(query)
 
@@ -57,7 +74,7 @@ def resolve_course(query: str, courses: list[Course]) -> Course:
             raise CourseResolutionError("course not found")
         if len(numeric_matches) != 1 or numeric_matches[0] not in visible:
             raise CourseResolutionError("course is inactive or inaccessible")
-        return numeric_matches[0]
+        return numeric_matches[0], MATCH_BY_ID
 
     stages: tuple[Callable[[Course], bool], ...] = (
         lambda c: _key(c.code) == key,
@@ -66,10 +83,10 @@ def resolve_course(query: str, courses: list[Course]) -> Course:
         lambda c: key in _key(c.code) or key in _key(c.name),
     )
 
-    for matches_stage in stages:
+    for label, matches_stage in zip(_STAGE_LABELS, stages, strict=True):
         matches = tuple(course for course in visible if matches_stage(course))
         if len(matches) == 1:
-            return matches[0]
+            return matches[0], label
         if len(matches) > 1:
             raise AmbiguousCourseError(matches)
 
@@ -82,3 +99,6 @@ class CourseResolver:
 
     def resolve(self, query: str) -> Course:
         return resolve_course(query, self._service.list_courses())
+
+    def resolve_explained(self, query: str) -> tuple[Course, str]:
+        return resolve_course_explained(query, self._service.list_courses())
