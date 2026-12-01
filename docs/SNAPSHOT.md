@@ -108,3 +108,5 @@ or provider errors exit 1 with empty stdout. No result is persisted by the
 command. Subprocess callers must check exit status and schema version, parse
 the envelope even when the status is 1 and stdout is nonempty, and distinguish
 partial evidence from a complete set of returned reads.
+
+See also: [SNAPSHOT_INSPECT.md](SNAPSHOT_INSPECT.md) for offline exploration of one saved snapshot (`snapshot inspect`) and [SNAPSHOT_COMPARE.md](SNAPSHOT_COMPARE.md) for comparing two.

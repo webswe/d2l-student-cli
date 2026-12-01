@@ -6,6 +6,8 @@ view envelopes (`grades_overview`, `assignments_dashboard`, `assignments_plan`, 
 Existing commands and envelopes retain their contracts.
 The additive `academic search --json` envelope (`academic_search`, `schema_version` 1) is specified in
 [ACADEMIC_VIEWS.md](ACADEMIC_VIEWS.md).
+The additive, offline `snapshot inspect --json` envelope (`snapshot_inspection`, `schema_version` 1) is specified in
+[SNAPSHOT_INSPECT.md](SNAPSHOT_INSPECT.md).
 The additive, offline `diagnostics --json` command is specified in
 [DIAGNOSTICS.md](DIAGNOSTICS.md). It never reads a saved session or contacts a
 provider.

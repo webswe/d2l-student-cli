@@ -5,6 +5,14 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l snapshot inspect SNAPSHOT.json` (new, read-only, offline): explore one saved snapshot by course
+  (`--course`, exact saved id, code or name), source (`--source`), text (`--search`) and `--limit`, with text,
+  Markdown, a new `snapshot_inspection` v1 JSON envelope and the existing exclusive `--output`. It reads only
+  the named file through the unchanged bounded `snapshot compare` loader (no network, credentials, browser,
+  configuration or provider service; nothing written unless `--output` is given). Failed and not-requested
+  sources are distinguished from a successful empty read and their records are never shown, grade items show
+  only their saved position, announcement bodies are searched but printed only as an opt-in bounded preview
+  (`--show-body-previews`), and detail references are never read. See `docs/SNAPSHOT_INSPECT.md`.
 - `assignments plan --group-by course` now prints (and the JSON groups carry) a per-course workload line:
   rows shown, how many have a recognized displayed due date, on how many distinct displayed dates, and how
   many have none, plus the saved completeness. Counts cover only the rows shown; a failed course read has no

@@ -177,6 +177,17 @@ from d2l_cli.snapshot_compare import (
     render_comparison_text,
     render_summary_text,
 )
+from d2l_cli.snapshot_inspect import (
+    DEFAULT_LIMIT as INSPECT_DEFAULT_LIMIT,
+)
+from d2l_cli.snapshot_inspect import (
+    MAX_LIMIT as INSPECT_MAX_LIMIT,
+)
+from d2l_cli.snapshot_inspect import (
+    CourseSelectionError,
+    inspect_json,
+    render_inspection,
+)
 from d2l_cli.snapshot_service import (
     SOURCES,
     CourseLimitExceededError,
@@ -1042,6 +1053,71 @@ def snapshot_compare_command(
         typer.echo(render_summary_text(result), nl=False)
     else:
         typer.echo(render_comparison_text(result), nl=False)
+
+
+@snapshot_app.command("inspect")
+def snapshot_inspect_command(
+    path: Annotated[Path, typer.Argument(help="A saved `snapshot --json` export.")],
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned inspection JSON."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Course id, code or name as saved (repeatable, exact)."),
+    ] = None,
+    source: Annotated[
+        list[str] | None,
+        typer.Option("--source", help="assignments, grades or announcements (repeatable)."),
+    ] = None,
+    search: Annotated[str | None, typer.Option("--search", help=_SEARCH_HELP)] = None,
+    limit: int = typer.Option(
+        INSPECT_DEFAULT_LIMIT, "--limit", help=f"Maximum records shown (1-{INSPECT_MAX_LIMIT})."
+    ),
+    show_body_previews: bool = typer.Option(
+        False,
+        "--show-body-previews",
+        help="Also show a bounded, sanitized preview of matching announcement bodies.",
+    ),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Explore one saved snapshot offline (no login, no network, no credentials, no writes)."""
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(x not in SOURCES for x in chosen):
+        _usage_error("--source must be assignments, grades or announcements (each at most once)")
+    if not 1 <= limit <= INSPECT_MAX_LIMIT:
+        _usage_error(f"--limit must be between 1 and {INSPECT_MAX_LIMIT}")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    folded: str | None = None
+    if search is not None:
+        try:
+            folded = validate_search_text(search)
+        except ValueError:
+            _usage_error("--search must be 1-100 printable characters")
+    if len(course or []) > 20 or any(not c.strip() or len(c) > 200 for c in (course or [])):
+        _usage_error("--course values must be 1-200 characters (at most 20)")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        document = load_snapshot_document(path)
+        payload = inspect_json(
+            document,
+            courses=tuple(course or ()),
+            sources=tuple(x for x in SOURCES if x in chosen) or SOURCES,
+            search=folded,
+            limit=limit,
+            show_body_previews=show_body_previews,
+        )
+    except CompareInputError as exc:
+        # Fixed codes only: never the path, file contents, or a parser message.
+        _fail(json_output=json_output, message=f"cannot inspect: {exc.code}")
+    except CourseSelectionError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    if json_output:
+        _emit_report(json.dumps(payload) + "\n", destination=destination)
+    else:
+        _emit_report(
+            render_inspection(payload, markdown=output_format == "markdown"),
+            destination=destination,
+        )
 
 
 @validate_app.command("inventory")
