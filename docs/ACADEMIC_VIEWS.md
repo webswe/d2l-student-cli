@@ -204,6 +204,20 @@ With `--group-by date`: `groups[]` = `{displayed_date, item_count, items[]}` asc
 unrecognized_items[]}` in course order. Items use the dashboard item fields. A `filters` block appears
 only when a local filter or limit is used. Existing dashboard output is unchanged.
 
+With `--group-by course`, each successfully read course also gets a workload line (text and Markdown)
+and `groups[]` entries gain `shown_item_count`, `recognized_due_date_count`,
+`unrecognized_due_date_count` and `distinct_displayed_date_count` (additive; `--group-by date` JSON is
+unchanged). The counts cover only the rows shown after filters and `--limit`; a course whose read failed has
+no workload line and is listed as failed, never as empty.
+
+A one-course plan is `d2l assignments plan --course BIO200 --group-by course`. `--output PATH` exports the
+same report through the shared exclusive exporter (no overwrite, extension must match the format, no UNC or
+device names, no link parents, bounded UTF-8, validated before credentials or any provider read, no file when
+every read failed, a partial report is exported marked partial). The exported text equals what would have
+been printed. Calendar events are not combined with these dates: assignment dates are timezone-naive
+displayed values, and mixing them with UTC calendar instants needs verified timezone evidence this CLI does
+not have.
+
 ## `announcements overview`
 
 Extra option: `--items-per-course N` (1-100, default 25).

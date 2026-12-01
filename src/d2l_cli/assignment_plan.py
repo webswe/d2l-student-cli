@@ -126,11 +126,18 @@ def assignments_plan_json(
         groups: list[dict[str, Any]] = []
         for entry in shown_courses:
             mine = [i for i in shown if i.course.id == entry.course.id]
+            mine_dated = [i for i in mine if i.due_date is not None]
             groups.append(
                 {
                     "course": _course_json(entry.course),
                     "source": _source_json(entry.sources["assignments"]),
-                    "date_groups": _date_groups([i for i in mine if i.due_date is not None]),
+                    "shown_item_count": len(mine),
+                    "recognized_due_date_count": len(mine_dated),
+                    "unrecognized_due_date_count": len(mine) - len(mine_dated),
+                    "distinct_displayed_date_count": len(
+                        {i.due_date.date() for i in mine_dated if i.due_date}
+                    ),
+                    "date_groups": _date_groups(mine_dated),
                     "unrecognized_items": [_item_json(i) for i in mine if i.due_date is None],
                 }
             )
@@ -231,6 +238,13 @@ def render_plan(payload: dict[str, Any], *, markdown: bool) -> str:
             if group["source"]["status"] != "success":
                 continue
             heading(f"{esc(group['course']['code'])} — {esc(group['course']['name'])}", 2)
+            out.append(
+                f"{group['shown_item_count']} shown: "
+                f"{group['recognized_due_date_count']} with a recognized displayed due date on "
+                f"{group['distinct_displayed_date_count']} distinct date(s), "
+                f"{group['unrecognized_due_date_count']} with none "
+                f"(completeness {esc(group['source']['completeness'])})."
+            )
             if not group["date_groups"] and not group["unrecognized_items"]:
                 out.append("- No assignments shown for this course.")
                 out.append("")
