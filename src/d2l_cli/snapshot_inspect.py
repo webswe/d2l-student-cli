@@ -295,3 +295,117 @@ def _record_line(rec: dict[str, Any], esc: Callable[[str | None], str], previews
     if previews and rec.get("body_preview"):
         line += f" | preview: {esc(rec['body_preview'])}"
     return line
+
+
+# ------------------------------------------------------------------ summary
+
+SUMMARY_FAILURE_LIMIT = 20
+
+
+def summarize_inspection(payload: dict[str, Any]) -> dict[str, Any]:
+    """Digest derived only from an inspection payload (no re-reading of the file)."""
+    selected = payload["filters"]["sources"]
+    per_source: dict[str, dict[str, int]] = {
+        s: {
+            "read_ok": 0,
+            "failed": 0,
+            "not_requested": 0,
+            "unknown_completeness": 0,
+            "saved_records": 0,
+            "matching_records": 0,
+        }
+        for s in selected
+    }
+    failures: list[dict[str, str]] = []
+    for course in payload["courses"]:
+        label = f"{course['course']['id']} {course['course']['code'] or 'unknown'}"
+        for name, state in course["sources"].items():
+            tally = per_source[name]
+            if state["status"] == "success":
+                tally["read_ok"] += 1
+                tally["saved_records"] += state["record_count"] or 0
+                tally["matching_records"] += state["matched_count"] or 0
+                if state["completeness"] in (None, "unknown"):
+                    tally["unknown_completeness"] += 1
+            elif state["status"] == "failed":
+                tally["failed"] += 1
+                failures.append(
+                    {
+                        "course": label,
+                        "source": name,
+                        "error_code": state["error_code"] or "unknown",
+                    }
+                )
+            else:
+                tally["not_requested"] += 1
+    saved = sum(t["saved_records"] for t in per_source.values())
+    matching = sum(t["matching_records"] for t in per_source.values())
+    return {
+        "courses_in_file": payload["snapshot"]["course_count"],
+        "courses_selected": payload["filters"]["courses_selected"],
+        "per_source": per_source,
+        "failures": failures,
+        "saved_records": saved,
+        "matching_records": matching,
+        "filtered_out_by_search": saved - matching,
+        "returned_records": payload["returned_record_count"],
+        "omitted_by_limit": payload["omitted_by_limit"],
+    }
+
+
+def render_inspection_summary(payload: dict[str, Any], *, markdown: bool) -> str:
+    """Concise saved-file digest. States plainly that it is not Brightspace's current state."""
+    esc: Callable[[str | None], str] = inert_markdown_text if markdown else terminal_field
+    digest = summarize_inspection(payload)
+    snap = payload["snapshot"]
+    out: list[str] = []
+    out.append(
+        "# Snapshot inspection summary (offline; saved file only)"
+        if markdown
+        else "Snapshot inspection summary (offline; saved file only)"
+    )
+    if markdown:
+        out.append("")
+    out.append(
+        f"Snapshot generated: {esc(snap['generated_at'])}; partial={str(snap['partial']).lower()}; "
+        f"requested sources when saved: {', '.join(snap['requested_sources']) or 'none'}."
+    )
+    out.append(payload["note"])
+    out.append(
+        f"Courses: {digest['courses_in_file']} in the file, {digest['courses_selected']} selected."
+    )
+    for name, t in digest["per_source"].items():
+        unknown = (
+            f"; completeness unknown in {t['unknown_completeness']} of {t['read_ok']}"
+            if t["read_ok"]
+            else ""
+        )
+        out.append(
+            f"- {name}: read ok in {t['read_ok']} course(s), failed in {t['failed']}, "
+            "not requested "
+            f"in {t['not_requested']}{unknown}; {t['saved_records']} saved record(s)"
+            + (
+                f", {t['matching_records']} matching"
+                if payload["filters"]["search_applied"]
+                else ""
+            )
+            + "."
+        )
+    out.append(
+        f"Records: {digest['saved_records']} saved in successfully read sources; "
+        f"{digest['filtered_out_by_search']} filtered out by --search; "
+        f"{digest['omitted_by_limit']} more omitted by --limit; "
+        f"{digest['returned_records']} would be shown."
+    )
+    if digest["failures"]:
+        out.append(f"Sources that failed when saved ({len(digest['failures'])}):")
+        for f in digest["failures"][:SUMMARY_FAILURE_LIMIT]:
+            out.append(f"  {esc(f['course'])} {f['source']}: {esc(f['error_code'])}")
+        if len(digest["failures"]) > SUMMARY_FAILURE_LIMIT:
+            out.append(f"  ... and {len(digest['failures']) - SUMMARY_FAILURE_LIMIT} more")
+    out.append(
+        "Counts describe the saved file only. A failed or not-requested source is not an "
+        "empty one. "
+        "Run without --summary to see records."
+    )
+    return "\n".join(out) + "\n"

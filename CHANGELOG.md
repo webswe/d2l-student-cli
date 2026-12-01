@@ -5,6 +5,22 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l academic search --group-by course|source` and `--title-only` (new, optional): `--group-by source`
+  arranges the text report by source (each section shows how many courses were read ok or failed and their
+  completeness, and every line keeps its course code); with either grouping the JSON gains additive `group_by`
+  and `groups[]` per-group counts while `results[]` keeps its canonical order. `--title-only` skips announcement
+  body matches (JSON gains `title_only: true`). Without these options the output and JSON are unchanged, and
+  neither option adds a provider read.
+- `d2l snapshot inspect --summary` (new, optional, text/Markdown only): a concise digest of the saved file -
+  courses in the file and selected, per source how many courses were read ok, failed or not requested and in
+  how many completeness is unknown, saved versus matching record counts, records filtered out by `--search`
+  or omitted by `--limit`, and the failed sources. It states that it describes the saved file, not
+  Brightspace's current state, and cannot be combined with `--json`. Still offline and read-only.
+- `d2l assignments plan --summary` (new, optional, text/Markdown only): one line per course (rows shown,
+  how many have a recognized displayed due date on how many distinct dates, how many have none, the displayed
+  date range and completeness; a failed read is listed as failed, not empty) for plans over many courses.
+  It cannot be combined with `--json`, honors the filters and `--limit`, exports through the existing
+  exclusive `--output`, and makes no deadline claims.
 - `d2l snapshot inspect SNAPSHOT.json` (new, read-only, offline): explore one saved snapshot by course
   (`--course`, exact saved id, code or name), source (`--source`), text (`--search`) and `--limit`, with text,
   Markdown, a new `snapshot_inspection` v1 JSON envelope and the existing exclusive `--output`. It reads only
