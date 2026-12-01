@@ -5,6 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l content tree --module <id>` and `d2l content search --module <id>` (new, optional): show or search
+  only one exact module (by its numeric id) and what is inside it, so a deeply nested module can be read
+  without printing the whole tree. Scoping is local to the single table-of-contents read, so there is no
+  extra provider request. An absent, non-unique or topic id is refused (never resolved by name), depth and
+  line bounds still apply, and the default output and JSON are unchanged (`scope` and `module_id` appear
+  only when `--module` is used).
 - `d2l student overview --source <name>` (new, optional, repeatable): read and summarize only the chosen
   sources (`assignments`, `grades`, `announcements`), so a focused report does not fetch unused sources.
   Combined with `--course` it gives a one-course, one-source summary. Unrequested sources are reported as

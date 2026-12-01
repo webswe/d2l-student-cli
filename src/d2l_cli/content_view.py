@@ -80,6 +80,65 @@ def walk(tree: ContentTree) -> Iterator[tuple[ContentNode, int, tuple[str, ...]]
         stack.extend((child, depth + 1, below) for child in reversed(node.children))
 
 
+class ModuleScopeError(ValueError):
+    """The requested module cannot be used as an exact scope (message is safe to print)."""
+
+
+@dataclass(frozen=True, slots=True)
+class ModuleScope:
+    node: ContentNode
+    ancestor_ids: tuple[str, ...]
+    ancestor_titles: tuple[str, ...]
+
+    @property
+    def subtree_node_count(self) -> int:
+        return 1 + _subtree_size(self.node)
+
+
+def find_module(tree: ContentTree, module_id: str) -> ModuleScope:
+    """Locate one module by exact id in the already-read tree; never guess.
+
+    Fails closed: an id that is absent, shared by several nodes, or that names a
+    topic (not a module) is refused. Nothing is synthesized and nothing is read.
+    """
+    found: list[ModuleScope] = []
+    stack: list[tuple[ContentNode, tuple[str, ...], tuple[str, ...]]] = [
+        (n, (), ()) for n in reversed(tree.modules)
+    ]
+    while stack:
+        node, ids, titles = stack.pop()
+        if node.id == module_id:
+            found.append(ModuleScope(node, ids, titles))
+        stack.extend(
+            (child, (*ids, node.id), (*titles, node.title)) for child in reversed(node.children)
+        )
+    if not found:
+        raise ModuleScopeError(
+            f"module {safe_text(module_id, 20)} was not found in the visible content tree "
+            "(the listing can omit restricted items)"
+        )
+    if len(found) > 1:
+        raise ModuleScopeError(
+            f"module id {safe_text(module_id, 20)} is not unique in the content tree; "
+            "refusing to guess"
+        )
+    if found[0].node.kind != "module":
+        raise ModuleScopeError(
+            f"{safe_text(module_id, 20)} is a topic, not a module; pass a module id"
+        )
+    return found[0]
+
+
+def scoped_tree(tree: ContentTree, scope: ModuleScope) -> ContentTree:
+    """The selected module as a one-root tree (counts cover only that subtree)."""
+    return ContentTree(tree.course_id, (scope.node,), scope.subtree_node_count, tree.completeness)
+
+
+def scope_line(scope: ModuleScope) -> str:
+    where = " > ".join(safe_text(t, 80) for t in scope.ancestor_titles) or "(top level)"
+    return f"Scope: module {safe_text(scope.node.id, 20)} located at {where}."
+
+
 def _subtree_size(node: ContentNode) -> int:
     total = 0
     stack = list(node.children)
