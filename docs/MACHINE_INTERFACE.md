@@ -1,7 +1,7 @@
 # Machine-readable interface
 
 The additive `snapshot` v1 envelope is specified in [SNAPSHOT.md](SNAPSHOT.md). The four cross-course
-view envelopes (`grades_overview`, `assignments_dashboard`, `announcements_overview`,
+view envelopes (`grades_overview`, `assignments_dashboard`, `assignments_plan`, `announcements_overview`,
 `student_overview`, each `schema_version` 1) are specified in [ACADEMIC_VIEWS.md](ACADEMIC_VIEWS.md).
 Existing commands and envelopes retain their contracts.
 The additive, offline `diagnostics --json` command is specified in

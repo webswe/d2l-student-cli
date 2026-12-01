@@ -45,6 +45,7 @@ from d2l_cli.academic_views import (
     DEFAULT_ITEMS_PER_COURSE,
     MAX_DASHBOARD_LIMIT,
     MAX_ITEMS_PER_COURSE,
+    STUDENT_SOURCES,
     ViewFilters,
     announcements_overview_json,
     assignments_dashboard_json,
@@ -64,6 +65,7 @@ from d2l_cli.assignment_overview_service import (
     AssignmentOverviewService,
     CourseAssignmentCompleteness,
 )
+from d2l_cli.assignment_plan import assignments_plan_json
 from d2l_cli.assignment_service import AssignmentService
 from d2l_cli.auth_service import AuthService, AuthState
 from d2l_cli.browser_auth import BrowserAuth
@@ -2445,6 +2447,54 @@ def assignments_dashboard(
     )
 
 
+@assignments_app.command("plan")
+def assignments_plan(
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Course id, code, or name (repeatable)."),
+    ] = None,
+    max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
+    all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    group_by: str = typer.Option("date", "--group-by", help="date (default) or course."),
+    due_date: str = typer.Option(
+        "any", "--due-date", help="any, recognized, or unrecognized displayed due date."
+    ),
+    search: Annotated[str | None, typer.Option("--search", help=_SEARCH_HELP)] = None,
+    source_status: str = typer.Option("any", "--source-status", help=_STATUS_HELP),
+    limit: Annotated[
+        int | None,
+        typer.Option("--limit", help=f"Maximum assignments shown (1-{MAX_DASHBOARD_LIMIT})."),
+    ] = None,
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Plan view: assignments grouped by displayed due date. Never says due, overdue or late."""
+    if group_by not in {"date", "course"}:
+        _usage_error("--group-by must be date or course")
+    filters = _view_filters(search, source_status)
+    if limit is not None and not 1 <= limit <= MAX_DASHBOARD_LIMIT:
+        _usage_error(f"--limit must be between 1 and {MAX_DASHBOARD_LIMIT}")
+    if due_date not in {"any", "recognized", "unrecognized"}:
+        _usage_error("--due-date must be any, recognized, or unrecognized")
+    _run_academic_view(
+        sources=("assignments",),
+        json_output=json_output,
+        output_format=output_format,
+        course=course or [],
+        max_courses=max_courses,
+        all_courses=all_courses,
+        build=lambda snap: assignments_plan_json(
+            snap,
+            group_by=group_by,  # type: ignore[arg-type]
+            due_filter=due_date,  # type: ignore[arg-type]
+            filters=filters,
+            limit=limit,
+        ),
+        output=output,
+    )
+
+
 @announcements_app.command("overview")
 def announcements_overview(
     json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
@@ -2492,11 +2542,21 @@ def student_overview(
     ] = None,
     max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
     all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    source: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--source",
+            help="Read only this source: assignments, grades or announcements (repeatable).",
+        ),
+    ] = None,
     output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Observed record counts across courses. Counts are not provider totals."""
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(s not in STUDENT_SOURCES for s in chosen):
+        _usage_error("--source must be assignments, grades or announcements (each at most once)")
     _run_academic_view(
-        sources=("assignments", "grades", "announcements"),
+        sources=tuple(s for s in STUDENT_SOURCES if s in chosen) or STUDENT_SOURCES,
         json_output=json_output,
         output_format=output_format,
         course=course or [],

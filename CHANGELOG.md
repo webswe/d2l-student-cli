@@ -11,6 +11,19 @@ All notable user-visible changes are recorded here. The project follows the vers
   extra provider request. An absent, non-unique or topic id is refused (never resolved by name), depth and
   line bounds still apply, and the default output and JSON are unchanged (`scope` and `module_id` appear
   only when `--module` is used).
+- `d2l student overview --source <name>` (new, optional, repeatable): read and summarize only the chosen
+  sources (`assignments`, `grades`, `announcements`), so a focused report does not fetch unused sources.
+  Combined with `--course` it gives a one-course, one-source summary. Unrequested sources are reported as
+  "not requested" (JSON `null` counts and a new `requested_sources` list), never as zero, empty or failed.
+  Without `--source`, or naming all three, the output and JSON are unchanged. Service-call accounting is
+  one read per selected course and requested source.
+- `d2l assignments plan` (new, read-only): regroups the assignments already read for the dashboard by
+  displayed due calendar date (`--group-by date`, default) or by course, with a separate "date not
+  recognized" section, a recognized/unrecognized summary, `--due-date`, `--search`, `--source-status`,
+  `--limit`, text, Markdown and a new `assignments_plan` v1 JSON envelope. Dates are provider-displayed,
+  timezone-naive wall-clock values grouped as displayed and never compared with the system clock, so there
+  is no due-today, overdue or late wording. Failed course reads are reported as failed, not empty. No
+  additional provider request is made and existing dashboard output and JSON are unchanged.
 - Test-source hygiene: literal bidirectional-override, zero-width and control characters in 12 test files
   were replaced by explicit escapes (each file's syntax tree was verified identical, and the suite result is
   unchanged), and a guard test now fails if one reappears in `src`, `tests` or `scripts`. No runtime change.
