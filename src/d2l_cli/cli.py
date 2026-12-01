@@ -150,6 +150,7 @@ from d2l_cli.snapshot_compare import (
     compare_snapshots,
     load_snapshot_document,
     render_comparison_text,
+    render_summary_text,
 )
 from d2l_cli.snapshot_service import (
     SOURCES,
@@ -994,8 +995,13 @@ def snapshot_compare_command(
     old: Annotated[Path, typer.Argument(help="Earlier `snapshot --json` export.")],
     new: Annotated[Path, typer.Argument(help="Later `snapshot --json` export.")],
     json_output: bool = typer.Option(False, "--json", help="Emit the versioned comparison JSON."),
+    summary: bool = typer.Option(
+        False, "--summary", help="Text only: print a concise digest instead of every change."
+    ),
 ) -> None:
     """Compare two saved snapshot JSON files offline (no login, no network, no writes)."""
+    if summary and json_output:
+        _usage_error("--summary is a text digest and cannot be combined with --json")
     try:
         old_doc = load_snapshot_document(old)
         new_doc = load_snapshot_document(new)
@@ -1005,6 +1011,8 @@ def snapshot_compare_command(
         _fail(json_output=json_output, message=f"cannot compare: {exc.code}")
     if json_output:
         typer.echo(json.dumps(result))
+    elif summary:
+        typer.echo(render_summary_text(result), nl=False)
     else:
         typer.echo(render_comparison_text(result), nl=False)
 

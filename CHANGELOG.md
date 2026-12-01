@@ -5,6 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l snapshot compare OLD.json NEW.json --summary` (new, optional, text only): prints a concise digest of
+  the existing comparison (differences by status and source, affected courses, sources that could not be
+  compared, and whether the result contains uncertainty) instead of every change. It stays offline (the two
+  named files only, no credentials, browser or writes), never repeats record values, treats a record missing
+  without boundary evidence as "not provably removed" rather than a difference, and cannot be combined with
+  `--json`. Default text and the comparison JSON are unchanged.
 - Test-source hygiene: literal bidirectional-override, zero-width and control characters in 12 test files
   were replaced by explicit escapes (each file's syntax tree was verified identical, and the suite result is
   unchanged), and a guard test now fails if one reappears in `src`, `tests` or `scripts`. No runtime change.
