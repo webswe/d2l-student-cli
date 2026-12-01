@@ -543,6 +543,13 @@ def _render(payload: dict[str, Any], *, markdown: bool) -> str:
                 f"{payload['filters']['matched_item_count']} item(s) matched the local filters "
                 "before any limit."
             )
+        if payload["items"]:
+            shown = len(payload["items"])
+            dated = sum(1 for i in payload["items"] if i["due_date_recognized"])
+            out.append(
+                f"Of the {shown} shown: {dated} with a recognized displayed due date, "
+                f"{shown - dated} with none."
+            )
         out.append(payload["due_date_note"])
         out.append("")
         for c in payload["courses"]:
@@ -559,6 +566,8 @@ def _render(payload: dict[str, Any], *, markdown: bool) -> str:
             )
         if not payload["items"]:
             failed = sum(1 for c in payload["courses"] if c["source"]["status"] != "success")
+            observed = payload["observed_assignment_count"]
+            hidden = observed > 0 and ("filters" in payload or payload["due_date_filter"] != "any")
             if failed:
                 # A failed read is not an empty course: never present it as "nothing found".
                 read = len(payload["courses"]) - failed
@@ -566,8 +575,14 @@ def _render(payload: dict[str, Any], *, markdown: bool) -> str:
                     f"No assignments to show from the {read} course(s) that were read; "
                     f"{failed} course(s) failed to read, so this is not a complete answer."
                 )
-            else:
+            elif not hidden:
                 out.append("No assignments to show.")
+            if hidden:
+                # Hidden by a local display filter is not the same as nothing observed.
+                out.append(
+                    f"No assignments match the active filters; {observed} observed "
+                    "assignment(s) were hidden by them (not a sign that none exist)."
+                )
     elif kind == "announcements_overview":
         out.append(
             "Order: course id, then provider order. Timestamps are not available, so "

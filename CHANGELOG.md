@@ -5,6 +5,15 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `assignments dashboard` text and Markdown now summarize the shown rows by date evidence ("Of the 5
+  shown: 3 with a recognized displayed due date, 2 with none."), so a student sees how many deadlines are
+  unknown without scanning. It counts only shown rows and states no overdue, late or completed status.
+- `assignments dashboard` no longer says "No assignments to show." when a local filter (`--search`,
+  `--due-date`, `--source-status`) hid every observed assignment. It now says that N observed
+  assignment(s) were hidden by the active filters, which is not a sign that none exist; with a failed
+  course read it reports both facts. JSON is unchanged. Regression tests cover recognized and missing
+  dates, stable ties, wall-clock values in daylight-saving gap and fold hours, partial failures across
+  displays, 1/50/500-row workloads and hostile titles.
 - `d2l courses list --ids` (new, optional): adds the numeric course id as a first text column so the id
   needed by `--course <id>` commands can be read without `--json`. The default listing and all JSON are
   unchanged, and no extra provider request is made. Course text is sanitized as before.
