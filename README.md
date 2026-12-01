@@ -152,7 +152,7 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l courses list --ids` | Same text listing with the numeric course id added as a **first** column (id, code, name, semester). Optional; the default listing and `--json` are unchanged. |
 | `uv run d2l courses list --json` | Same, as JSON on stdout: `{"courses": [...]}`. |
 | `d2l courses resolve <query> [--json] [--explain]` | Find one active, accessible course by exact id/code/name, then unambiguous prefix or substring. Ambiguity is an error. Prints `id`, `code`, `name`; `--explain` (text only) also prints which rule matched (`matched by: exact course code`) on stderr, leaving stdout unchanged. |
-| `d2l content tree --course <id> [--json]` | Show visible modules and topics without downloading files. `content toc` is an alias. Completeness is unknown. |
+| `d2l content tree --course <id> [--module <id>] [--json]` | Show visible modules and topics without downloading files; `--module` shows one exact module and what is inside it. `content toc` is an alias. Completeness is unknown. |
 | `uv run d2l assignments list --course <id>` | Lists a course's assignments (tab-separated: name, status, score, due). |
 | `uv run d2l assignments list --course <id> --json` | Same, as JSON on stdout: `{"assignments": [...]}`. |
 | `uv run d2l assignments list --course <id> --json --include-completeness` | Adds evidence-bounded page-size metadata without changing assignment objects. |
@@ -184,10 +184,11 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l snapshot compare old.json new.json [--json \| --summary]` | Offline comparison of two saved snapshots; no login or network. See docs/SNAPSHOT_COMPARE.md. |
 | `uv run d2l validate inventory\|preflight\|report` | Offline provider-validation planning and redacted evidence summaries; no login, network or live checks. See docs/VALIDATION_PROTOCOL.md. |
 | `uv run d2l grades overview [--json] [--course <q>]` | Displayed grade rows across courses; never calculates a final grade. See docs/ACADEMIC_VIEWS.md. |
+| `uv run d2l assignments plan [--json] [--group-by date\|course] [--due-date recognized]` | Assignments grouped by displayed due date (or course), with a separate "date not recognized" section; no due/overdue/late claims. |
 | `uv run d2l assignments dashboard [--json] [--sort due] [--due-date recognized]` | Assignments across courses with displayed due dates; no overdue/complete labels. |
 | `uv run d2l grades overview --search quiz --items-per-course 5` | Local, case-insensitive filter of already-read rows; also `--source-status` and, for assignments, `--sort name --limit N`. |
 | `uv run d2l announcements overview [--json] [--items-per-course N]` | Announcements across courses, bounded, in provider order (not newest-first). |
-| `uv run d2l student overview [--json]` | Observed record counts across courses; not provider totals. |
+| `uv run d2l student overview [--course <c>] [--source <name>] [--json]` | Observed record counts across courses; `--source` reads only the chosen sources. Not provider totals. |
 | `uv run d2l diagnostics --json` | Reports local version, configuration validity, dependencies, and unverified capability status without reading a session. |
 | `uv run d2l agent skill generate --preview` | Previews portable, static agent instructions without writing a file. |
 | `uv run d2l overview --all-courses` | Includes inactive accessible courses; inaccessible courses remain excluded. |

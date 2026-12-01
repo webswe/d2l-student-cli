@@ -11,6 +11,7 @@ example values are fictional.
 | --- | --- | --- |
 | `d2l grades overview` | grades | Implemented, offline-tested; provider behavior as for `grades list` |
 | `d2l assignments dashboard` | assignments | Implemented, offline-tested; provider behavior as for `assignments list` |
+| `d2l assignments plan` | assignments | Implemented, offline-tested; same single read per course as the dashboard |
 | `d2l announcements overview` | announcements | Implemented, offline-tested; provider behavior as for `announcements list` |
 | `d2l student overview` | assignments, grades, announcements | Implemented, offline-tested |
 
@@ -142,6 +143,66 @@ after `--due-date`.
 * No overdue, due-today, or completed classification is made.
 * `--sort due` orders recognized dates ascending; ties and unrecognized dates
   keep course/provider order, with unrecognized dates last.
+
+## `student overview` focused reports
+
+`d2l student overview` reads all three sources for each selected course by default. For a focused report
+use `--course` (repeatable, id, code or name) and `--source assignments|grades|announcements`
+(repeatable, each at most once; invalid values exit 2 before credentials):
+
+```text
+d2l student overview --course BIO200 --source assignments --source grades
+```
+
+Only the requested sources are read (one existing read per selected course and requested source, plus the
+single course-list read), and a failure in a source you did not request cannot mark the report partial.
+Counts are observed record counts, never provider totals; no average, final grade, pass/fail, "new" or
+"unread" is derived.
+
+When a subset is chosen the JSON gains `requested_sources` (canonical order) and the counts of unrequested
+sources are `null` in `totals` and per course (a successful read with no records is `0`; a failed read is
+`null` with a `failed` per-source status; an unrequested source has no `sources` entry). Text and Markdown
+print `Not requested (not read, not zero)` and `<source>: not requested`. Naming all three sources, or none,
+produces the original envelope with no `requested_sources` key.
+
+## `assignments plan`
+
+A planning-oriented regrouping of the same assignment records the dashboard reads (one assignments read
+per selected course; no new request, route or credential use). Options: `--group-by date|course`
+(default `date`), `--due-date any|recognized|unrecognized`, `--search`, `--source-status`, `--limit N`
+(1-500), `--course`, `--max-courses`, `--all-courses`, `--format text|markdown`, `--json`, `--output`.
+All options are validated before credentials or the network.
+
+```text
+Assignment plan (displayed due dates)
+Showing 5 of 5 observed assignment(s); grouped by date; due-date filter: any.
+Of the 5 shown: 4 with a recognized displayed due date on 2 distinct date(s), 1 with none.
+
+2026-12-01 (3 assignment(s))
+- BIO200 | Lab | displayed due: 2026-12-01T08:00:00 | status: unknown | score: unknown
+...
+Date not recognized (1)
+- ART100 | Undated project | status: unknown | score: unknown
+```
+
+Date semantics: a due date is a provider-displayed, timezone-naive wall-clock value. It is grouped by its
+displayed calendar date only and is **never compared with the system clock**, so the plan never says due
+today, due tomorrow, overdue, late or shows a countdown. A missing date is "date not recognized", not "no
+deadline". Within a date, items order by displayed time, then course order, then provider position
+(duplicate names are kept).
+
+`--limit` keeps the earliest displayed dates first, then unrecognized dates, in both groupings.
+A failed course read is listed as failed (not as empty), successful courses are kept, and `partial` is true;
+if every read fails the exit code is 1 as for the other views.
+
+JSON `kind` is `assignments_plan` (`schema_version` 1) with the common header plus `group_by`,
+`due_date_filter`, `observed_assignment_count`, `matched_item_count`, `shown_item_count`, `omitted_by_limit`,
+`recognized_due_date_count`, `unrecognized_due_date_count`, `distinct_displayed_date_count`, `due_date_note`
+and `courses[]` (source status, `observed_row_count`, `assignment_count`, `shown_item_count`).
+With `--group-by date`: `groups[]` = `{displayed_date, item_count, items[]}` ascending, plus
+`unrecognized_items[]`. With `--group-by course`: `groups[]` = `{course, source, date_groups[],
+unrecognized_items[]}` in course order. Items use the dashboard item fields. A `filters` block appears
+only when a local filter or limit is used. Existing dashboard output is unchanged.
 
 ## `announcements overview`
 

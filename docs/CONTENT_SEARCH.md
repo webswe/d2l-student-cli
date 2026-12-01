@@ -19,7 +19,20 @@ This command depends on the shared normalization introduced with the local view 
 | `--course` | Numeric course id. Checked before credentials or the network are touched (exit 2). |
 | `--query` | 1-100 printable characters, case-insensitive and Unicode-compatibility-folded, matched as a substring of the item's **own title** (an ancestor module's title does not match its topics). Control and bidi characters are refused (exit 2). The query is never echoed. |
 | `--type` | `module`, `file` (a topic whose type identifier is `File`, the only type this CLI understands) or `other` (any other topic type; the provider's own identifier is shown). Repeatable, each at most once. |
+| `--module` | Optional numeric module id (as printed by `content tree` or a `--type module` search). Searches only the items *inside* that module (the module itself is not a match); results keep their full ancestor path and absolute depth. A module that is absent, shared by several nodes, or actually a topic is refused (exit 1, after the single table-of-contents read); a malformed id is refused before credentials (exit 2). Alone, `--module` lists the module's descendants (bounded by `--limit`). Names are never used to pick a module. |
 | `--limit` | 1-200, default 50. Bounds output only; `matched_count` still reports every match. |
+
+## Module-scoped navigation
+
+`d2l content tree --course 101 --module 55` prints one module and its descendants from the same single
+table-of-contents read (`Scope: module 55 located at Week 1 > Lectures.` precedes the outline).
+`--max-depth` counts from the scoped module (it is level 1) and `--max-lines` still bounds output. With
+`--json` the unchanged `content_tree` object gains an additive `scope` object
+(`module_id`, `ancestors[]` of `{id, title}`) and `modules` holds only the selected module; without
+`--module` the output is byte-for-byte as before. In `content search --json`, `filters` gains
+`module_id` and `scoped_descendant_count` only when `--module` is used; `observed_node_count` still reports
+the whole tree. Scoping is local: no extra request, no topic detail, no download. An id that is not found
+does not prove the module does not exist, because the listing can omit restricted items.
 
 ## Output
 

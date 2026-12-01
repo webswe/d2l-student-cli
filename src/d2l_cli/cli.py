@@ -45,6 +45,7 @@ from d2l_cli.academic_views import (
     DEFAULT_ITEMS_PER_COURSE,
     MAX_DASHBOARD_LIMIT,
     MAX_ITEMS_PER_COURSE,
+    STUDENT_SOURCES,
     ViewFilters,
     announcements_overview_json,
     assignments_dashboard_json,
@@ -64,6 +65,7 @@ from d2l_cli.assignment_overview_service import (
     AssignmentOverviewService,
     CourseAssignmentCompleteness,
 )
+from d2l_cli.assignment_plan import assignments_plan_json
 from d2l_cli.assignment_service import AssignmentService
 from d2l_cli.auth_service import AuthService, AuthState
 from d2l_cli.browser_auth import BrowserAuth
@@ -96,7 +98,11 @@ from d2l_cli.content_view import (
     DEFAULT_MAX_LINES,
     MAX_DEPTH_CEILING,
     MAX_LINES_CEILING,
+    ModuleScopeError,
+    find_module,
     render_tree_text,
+    scope_line,
+    scoped_tree,
 )
 from d2l_cli.course_guidance import NUMERIC_ID_HINT, course_error_message, course_limit_message
 from d2l_cli.course_resolver import (
@@ -2164,9 +2170,18 @@ def content_tree(
     max_lines: int = typer.Option(
         DEFAULT_MAX_LINES, "--max-lines", help="Text output only: lines shown (1-5000)."
     ),
+    module_id: Annotated[
+        str | None,
+        typer.Option(
+            "--module",
+            help="Show only this module (exact numeric id from the tree) and what is inside it.",
+        ),
+    ] = None,
 ) -> None:
     """Show visible course modules and topics; never retrieve topic files."""
     _require_numeric_id(course_id, "--course")
+    if module_id is not None:
+        _require_numeric_id(module_id, "--module")
     if not 1 <= max_depth <= MAX_DEPTH_CEILING:
         _usage_error(f"--max-depth must be between 1 and {MAX_DEPTH_CEILING}")
     if not 1 <= max_lines <= MAX_LINES_CEILING:
@@ -2177,14 +2192,32 @@ def content_tree(
         tree = _build_content_service(config, headers).tree(course_id)
     except (D2LError, ValueError) as exc:
         _fail(json_output=json_output, message=str(exc))
+    scope = None
+    if module_id is not None:
+        try:
+            scope = find_module(tree, module_id)
+        except ModuleScopeError as exc:
+            _fail(json_output=json_output, message=str(exc))
+        tree = scoped_tree(tree, scope)
     if json_output:
-        typer.echo(json.dumps({"content_tree": {
+        body: dict[str, Any] = {
             "course_id": tree.course_id,
             "completeness": tree.completeness,
             "node_count": tree.node_count,
             "modules": [_content_node_to_json(node) for node in tree.modules],
-        }}))
+        }
+        if scope is not None:  # additive; absent unless --module was used
+            body["scope"] = {
+                "module_id": scope.node.id,
+                "ancestors": [
+                    {"id": i, "title": t}
+                    for i, t in zip(scope.ancestor_ids, scope.ancestor_titles, strict=True)
+                ],
+            }
+        typer.echo(json.dumps({"content_tree": body}))
         return
+    if scope is not None:
+        typer.echo(scope_line(scope))
     typer.echo(render_tree_text(tree, max_depth=max_depth, max_lines=max_lines), nl=False)
     typer.echo("warning: content completeness is unknown", err=True)
 
@@ -2203,6 +2236,10 @@ def content_search_command(
     limit: int = typer.Option(
         DEFAULT_SEARCH_LIMIT, "--limit", help=f"Maximum results shown (1-{MAX_SEARCH_LIMIT})."
     ),
+    module_id: Annotated[
+        str | None,
+        typer.Option("--module", help="Search only inside this module (exact numeric id)."),
+    ] = None,
     json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
 ) -> None:
     """Search titles in one already-readable course content tree (no downloads, no crawling).
@@ -2222,15 +2259,20 @@ def content_search_command(
             folded = validate_search_text(query)
         except ValueError:
             _usage_error("--query must be 1-100 printable characters")
-    if folded is None and not kinds:
-        _usage_error("give --query and/or --type; use 'content tree' to list everything")
+    if module_id is not None:
+        _require_numeric_id(module_id, "--module")
+    if folded is None and not kinds and module_id is None:
+        _usage_error("give --query, --type and/or --module; use 'content tree' to list everything")
     config = _load_cli_config()
     try:
         headers = _build_auth_service(config).header_provider()
         tree = _build_content_service(config, headers).tree(course_id)
     except (D2LError, ValueError) as exc:
         _fail(json_output=json_output, message=str(exc))
-    result = search_content(tree, query=folded, kinds=kinds, limit=limit)
+    try:
+        result = search_content(tree, query=folded, kinds=kinds, limit=limit, module_id=module_id)
+    except ModuleScopeError as exc:
+        _fail(json_output=json_output, message=str(exc))
     if json_output:
         typer.echo(json.dumps(content_search_json(result)))
     else:
@@ -2413,6 +2455,54 @@ def assignments_dashboard(
     )
 
 
+@assignments_app.command("plan")
+def assignments_plan(
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Course id, code, or name (repeatable)."),
+    ] = None,
+    max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
+    all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    group_by: str = typer.Option("date", "--group-by", help="date (default) or course."),
+    due_date: str = typer.Option(
+        "any", "--due-date", help="any, recognized, or unrecognized displayed due date."
+    ),
+    search: Annotated[str | None, typer.Option("--search", help=_SEARCH_HELP)] = None,
+    source_status: str = typer.Option("any", "--source-status", help=_STATUS_HELP),
+    limit: Annotated[
+        int | None,
+        typer.Option("--limit", help=f"Maximum assignments shown (1-{MAX_DASHBOARD_LIMIT})."),
+    ] = None,
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Plan view: assignments grouped by displayed due date. Never says due, overdue or late."""
+    if group_by not in {"date", "course"}:
+        _usage_error("--group-by must be date or course")
+    filters = _view_filters(search, source_status)
+    if limit is not None and not 1 <= limit <= MAX_DASHBOARD_LIMIT:
+        _usage_error(f"--limit must be between 1 and {MAX_DASHBOARD_LIMIT}")
+    if due_date not in {"any", "recognized", "unrecognized"}:
+        _usage_error("--due-date must be any, recognized, or unrecognized")
+    _run_academic_view(
+        sources=("assignments",),
+        json_output=json_output,
+        output_format=output_format,
+        course=course or [],
+        max_courses=max_courses,
+        all_courses=all_courses,
+        build=lambda snap: assignments_plan_json(
+            snap,
+            group_by=group_by,  # type: ignore[arg-type]
+            due_filter=due_date,  # type: ignore[arg-type]
+            filters=filters,
+            limit=limit,
+        ),
+        output=output,
+    )
+
+
 @announcements_app.command("overview")
 def announcements_overview(
     json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
@@ -2460,11 +2550,21 @@ def student_overview(
     ] = None,
     max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
     all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    source: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--source",
+            help="Read only this source: assignments, grades or announcements (repeatable).",
+        ),
+    ] = None,
     output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Observed record counts across courses. Counts are not provider totals."""
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(s not in STUDENT_SOURCES for s in chosen):
+        _usage_error("--source must be assignments, grades or announcements (each at most once)")
     _run_academic_view(
-        sources=("assignments", "grades", "announcements"),
+        sources=tuple(s for s in STUDENT_SOURCES if s in chosen) or STUDENT_SOURCES,
         json_output=json_output,
         output_format=output_format,
         course=course or [],

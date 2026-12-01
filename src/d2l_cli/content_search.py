@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from d2l_cli.announcement_sanitizer import sanitize_plain_text
+from d2l_cli.content_view import find_module
 from d2l_cli.markdown_report import omit_urls
 from d2l_cli.models.content import ContentNode, ContentTree
 from d2l_cli.text_search import text_matches
@@ -58,6 +59,8 @@ class ContentSearchResult:
     limit: int
     query_applied: bool
     kinds: tuple[str, ...]
+    scope_module_id: str | None = None
+    scoped_node_count: int | None = None
 
 
 def search_content(
@@ -66,6 +69,7 @@ def search_content(
     query: str | None = None,
     kinds: tuple[str, ...] = (),
     limit: int = DEFAULT_SEARCH_LIMIT,
+    module_id: str | None = None,
 ) -> ContentSearchResult:
     """Match node *titles* (not ancestor titles) in provider order.
 
@@ -75,8 +79,8 @@ def search_content(
     """
     if not 1 <= limit <= MAX_SEARCH_LIMIT:
         raise ValueError("limit out of range")
-    if query is None and not kinds:
-        raise ValueError("a query or a kind filter is required")
+    if query is None and not kinds and module_id is None:
+        raise ValueError("a query, a kind filter or a module scope is required")
     if (
         len(kinds) > MAX_KIND_FILTERS
         or len(set(kinds)) != len(kinds)
@@ -85,13 +89,23 @@ def search_content(
         raise ValueError("unsupported kind filter")
     matched = 0
     shown: list[ContentMatch] = []
+    scope = find_module(tree, module_id) if module_id is not None else None
     stack: list[tuple[ContentNode, int, tuple[str, ...]]] = [
         (node, 1, ()) for node in reversed(tree.modules)
     ]
+    descendants: set[int] | None = None  # node identity, so equal-looking nodes are never merged
+    if scope is not None:
+        descendants = set()
+        walk_stack = list(scope.node.children)
+        while walk_stack:
+            current = walk_stack.pop()
+            descendants.add(id(current))
+            walk_stack.extend(current.children)
     while stack:  # iterative, provider order (topics before sub-modules)
         node, depth, trail = stack.pop()
         kind = category(node)
-        if (not kinds or kind in kinds) and text_matches(query, node.title):
+        eligible = descendants is None or id(node) in descendants
+        if eligible and (not kinds or kind in kinds) and text_matches(query, node.title):
             matched += 1
             if len(shown) < limit:
                 shown.append(
@@ -116,6 +130,8 @@ def search_content(
         limit=limit,
         query_applied=query is not None,
         kinds=kinds,
+        scope_module_id=module_id,
+        scoped_node_count=(scope.subtree_node_count - 1) if scope else None,
     )
 
 
@@ -130,7 +146,7 @@ def content_search_json(result: ContentSearchResult) -> dict[str, object]:
         "matched_count": result.matched_count,
         "returned_count": len(result.matches),
         "limit": result.limit,
-        "filters": {"query_applied": result.query_applied, "kinds": list(result.kinds)},
+        "filters": _filters_json(result),
         "note": (
             "Matches are drawn from one table-of-contents read; completeness is unknown, so "
             "no match list proves an item does not exist."
@@ -150,11 +166,28 @@ def content_search_json(result: ContentSearchResult) -> dict[str, object]:
     }
 
 
+def _filters_json(result: ContentSearchResult) -> dict[str, object]:
+    filters: dict[str, object] = {
+        "query_applied": result.query_applied,
+        "kinds": list(result.kinds),
+    }
+    if result.scope_module_id is not None:  # additive; absent unless --module was used
+        filters["module_id"] = result.scope_module_id
+        filters["scoped_descendant_count"] = result.scoped_node_count
+    return filters
+
+
 def render_content_search_text(result: ContentSearchResult) -> str:
     lines = [
         f"{result.matched_count} of {result.observed_node_count} observed item(s) match; "
         f"showing {len(result.matches)}. Completeness: {_clean(result.completeness, 20)}."
     ]
+    if result.scope_module_id is not None:
+        lines.append(
+            f"Scope: only the {result.scoped_node_count} item(s) inside module "
+            f"{_clean(result.scope_module_id, 20)} were searched "
+            "(the module itself is not a match)."
+        )
     for m in result.matches:
         where = " > ".join(m.path) if m.path else "(top level)"
         lines.append(f"{m.node_id}\t{m.category}\t{where} > {m.title}")
