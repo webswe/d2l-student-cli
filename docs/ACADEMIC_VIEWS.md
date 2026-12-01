@@ -204,6 +204,44 @@ With `--group-by date`: `groups[]` = `{displayed_date, item_count, items[]}` asc
 unrecognized_items[]}` in course order. Items use the dashboard item fields. A `filters` block appears
 only when a local filter or limit is used. Existing dashboard output is unchanged.
 
+## `academic search`
+
+`d2l academic search --query TEXT` is a read-only discovery command over records the existing readers
+already return. It is not one of the four overview views and has its own envelope (`kind` `academic_search`,
+`schema_version` 1).
+
+| Option | Meaning |
+| --- | --- |
+| `--query` | Required, 1-100 printable characters, case-insensitive and Unicode-compatibility-folded; never echoed. |
+| `--source` | `assignments`, `grades`, `announcements` or `content`, repeatable, each at most once. **Default: assignments, grades and announcements.** `content` is opt-in because it adds one table-of-contents read per selected course. |
+| `--course`, `--max-courses`, `--all-courses` | Same bounded course selection as the other views. |
+| `--limit` | 1-200, default 50. Bounds output only; `matched_count` reports every match. |
+| `--format`, `--json`, `--output` | Text or Markdown, the JSON envelope, and the existing exclusive report export. |
+
+Validation runs before configuration, credentials or the network (exit 2). Matching targets the assignment
+name, the grade-item label, the announcement title or body, and visible content-node titles (a parent
+module's title does not match its topics). An announcement hit says only `matched in title`, `body` or
+both; the body is never printed. No detail reference, URL, feedback or attachment is requested or exposed.
+
+Reads: one course-list invocation plus one existing read per selected course and requested source (the
+three snapshot sources share one snapshot; `content` uses the existing content-tree reader once per course;
+content-only needs just the course list). Each source is read at most once per course.
+`service_calls` counts service invocations, not HTTP requests.
+
+Results are ordered by course id, then source (assignments, grades, announcements, content), then provider
+order. JSON fields: the common header (`partial`, `provider_totals_verified: false`), `requested_sources`,
+`default_sources_used`, `not_requested_sources`, `service_calls`, `matched_count`, `returned_count`,
+`omitted_by_limit`, `courses[]` (per-source `status`, `completeness`, `error_code`, `observed_count`,
+`matched_count`) and `results[]` (`course`, `source`, sanitized `title`, `context`, `reference`
+`{kind, value}` and `matched_in`). `reference.kind` is `assignment_id`, `announcement_id`, `content_id` or
+`position`; a grade item has **no** provider identity, so its `position` is only its provider-order index
+in that read and is never a durable id.
+
+A failed source is `failed` with a fixed error code, not empty; any failure sets `partial` and exits 0 with a
+warning; if every requested read fails the exit code is 1 and no `--output` file is written. A result with
+no matches says it does not prove the item is absent. Experimental calendar, quiz and discussion readers are
+deliberately not part of this search.
+
 ## `announcements overview`
 
 Extra option: `--items-per-course N` (1-100, default 25).
