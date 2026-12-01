@@ -177,6 +177,13 @@ from d2l_cli.snapshot_compare import (
     render_comparison_text,
     render_summary_text,
 )
+from d2l_cli.snapshot_history import (
+    MAX_SNAPSHOTS,
+    MIN_SNAPSHOTS,
+    HistoryInputError,
+    history_json,
+    render_history,
+)
 from d2l_cli.snapshot_inspect import (
     DEFAULT_LIMIT as INSPECT_DEFAULT_LIMIT,
 )
@@ -1122,6 +1129,61 @@ def snapshot_inspect_command(
     else:
         render = render_inspection_summary if summary else render_inspection
         _emit_report(render(payload, markdown=output_format == "markdown"), destination=destination)
+
+
+@snapshot_app.command("history")
+def snapshot_history_command(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            metavar="SNAPSHOT.json...",
+            help=f"{MIN_SNAPSHOTS}-{MAX_SNAPSHOTS} saved `snapshot --json` exports.",
+        ),
+    ],
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned history JSON."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Numeric course id to keep (repeatable, at most 20)."),
+    ] = None,
+    source: Annotated[
+        list[str] | None,
+        typer.Option("--source", help="assignments, grades or announcements (repeatable)."),
+    ] = None,
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Summarize observed changes across saved snapshots, offline (no login, network or writes).
+
+    Snapshots are ordered by their own generated_at time and only consecutive pairs are compared.
+    Same-origin continuity is not verified: snapshot files carry no provider origin.
+    """
+    if not MIN_SNAPSHOTS <= len(paths) <= MAX_SNAPSHOTS:
+        _usage_error(f"give between {MIN_SNAPSHOTS} and {MAX_SNAPSHOTS} snapshot files")
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(x not in SOURCES for x in chosen):
+        _usage_error("--source must be assignments, grades or announcements (each at most once)")
+    ids = tuple(course or ())
+    if len(ids) > 20 or len(set(ids)) != len(ids) or any(not is_numeric_id(c) for c in ids):
+        _usage_error("--course must be a numeric course id (each at most once, at most 20)")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        payload = history_json(
+            list(paths), courses=ids, sources=tuple(x for x in SOURCES if x in chosen) or SOURCES
+        )
+    except HistoryInputError as exc:
+        # Fixed codes and a 1-based input position only: never a path, content or parser text.
+        where = f" (input {exc.position})" if exc.position else ""
+        _fail(json_output=json_output, message=f"cannot build history: {exc.code}{where}")
+    except CompareInputError as exc:
+        _fail(json_output=json_output, message=f"cannot build history: {exc.code}")
+    if json_output:
+        _emit_report(json.dumps(payload) + "\n", destination=destination)
+    else:
+        _emit_report(
+            render_history(payload, markdown=output_format == "markdown"), destination=destination
+        )
 
 
 @validate_app.command("inventory")

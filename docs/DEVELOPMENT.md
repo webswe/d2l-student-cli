@@ -46,6 +46,10 @@ Run one test: `uv run pytest tests/test_grade_cli.py -k json -q`.
 
 ## Fixtures and privacy
 
+Offline snapshot commands (`snapshot compare`, `inspect`, `history`) share one bounded loader, `snapshot_compare.load_snapshot_document`;
+new offline snapshot features must reuse it and the comparison engine rather than add a parser, and their tests poison sockets,
+configuration, authentication and the service builders to prove isolation (see `tests/test_snapshot_history.py`).
+
 All tests use fictional data and mocked HTTP (`respx`) and a fake credential store. Never commit
 real course names, grades, announcement text, cookies, HAR files or screenshots; `.gitignore`
 blocks common capture formats, but you are responsible for what you add. Tests must not read the

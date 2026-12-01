@@ -137,6 +137,9 @@ in the sources that could be compared; it is not a verified provider history.
 
 ## Limits of this tool
 
+For more than two saved snapshots, `d2l snapshot history` runs this comparison over each consecutive pair
+(see [SNAPSHOT_HISTORY.md](SNAPSHOT_HISTORY.md)); it reuses these statuses and rules unchanged.
+
 It compares what two snapshots *displayed*. It cannot tell whether an
 assignment was completed, whether a grade is final, or whether the provider
 removed a record. Dates are provider-displayed wall-clock values with no
