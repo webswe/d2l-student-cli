@@ -94,7 +94,8 @@ def _source_json(state: SourceResult) -> dict[str, Any]:
 
 
 def _ok(entry: SnapshotCourse, source: str) -> bool:
-    return entry.sources[source].status == "success"
+    state = entry.sources.get(source)  # an unrequested source has no state at all
+    return state is not None and state.status == "success"
 
 
 def _failed_course_count(snapshot: Snapshot, source: str) -> int:
@@ -402,7 +403,14 @@ STUDENT_SOURCES = ("assignments", "grades", "announcements")
 
 
 def student_overview_json(snapshot: Snapshot) -> dict[str, Any]:
-    """Observed counts only; reuses the snapshot, so no extra provider reads."""
+    """Observed counts only; reuses the snapshot, so no extra provider reads.
+
+    With all three sources the payload is exactly the original v1 shape. When the caller
+    selected a subset, ``requested_sources`` is added, counts of unrequested sources are
+    ``null`` (never ``0``) and ``totals`` omit them, so "not requested" is never mistaken for
+    "read failed" or "empty".
+    """
+    subset = set(snapshot.requested_sources) != set(STUDENT_SOURCES)
     sources_summary = {}
     for name in snapshot.requested_sources:
         sources_summary[name] = {
@@ -430,21 +438,28 @@ def student_overview_json(snapshot: Snapshot) -> dict[str, Any]:
             }
         )
 
-    def total(key: str) -> int:
+    def total(key: str, source: str) -> int | None:
+        if source not in snapshot.requested_sources:
+            return None
         return sum(c[key] or 0 for c in courses)
 
-    return {
+    payload: dict[str, Any] = {
         **_header("student_overview", snapshot, tuple(snapshot.requested_sources)),
         "counts_are_observed_only": True,
         "sources": sources_summary,
         "totals": {
-            "observed_assignment_count": total("observed_assignment_count"),
-            "recognized_due_date_count": total("recognized_due_date_count"),
-            "observed_grade_item_count": total("observed_grade_item_count"),
-            "observed_announcement_count": total("observed_announcement_count"),
+            "observed_assignment_count": total("observed_assignment_count", "assignments"),
+            "recognized_due_date_count": total("recognized_due_date_count", "assignments"),
+            "observed_grade_item_count": total("observed_grade_item_count", "grades"),
+            "observed_announcement_count": total("observed_announcement_count", "announcements"),
         },
         "courses": courses,
     }
+    if subset:
+        payload["requested_sources"] = [
+            s for s in STUDENT_SOURCES if s in snapshot.requested_sources
+        ]
+    return payload
 
 
 # ---------------------------------------------------------------------- rendering
@@ -616,13 +631,26 @@ def _render(payload: dict[str, Any], *, markdown: bool) -> str:
             out.append("")
     else:
         t = payload["totals"]
+        requested = payload.get("requested_sources", list(STUDENT_SOURCES))
+        pieces = []
+        if "assignments" in requested:
+            pieces.append(
+                f"{t['observed_assignment_count']} assignment(s) "
+                f"({t['recognized_due_date_count']} with a recognized due date)"
+            )
+        if "grades" in requested:
+            pieces.append(f"{t['observed_grade_item_count']} grade item(s)")
+        if "announcements" in requested:
+            pieces.append(f"{t['observed_announcement_count']} announcement(s)")
         out.append(
-            f"Observed across {payload['course_count']} course(s): "
-            f"{t['observed_assignment_count']} assignment(s) "
-            f"({t['recognized_due_date_count']} with a recognized due date), "
-            f"{t['observed_grade_item_count']} grade item(s), "
-            f"{t['observed_announcement_count']} announcement(s)."
+            f"Observed across {payload['course_count']} course(s): " + ", ".join(pieces) + "."
         )
+        if "requested_sources" in payload:
+            skipped = [s for s in STUDENT_SOURCES if s not in requested]
+            out.append(
+                f"Sources requested: {', '.join(requested)}. Not requested (not read, not "
+                f"zero): {', '.join(skipped)}."
+            )
         for name, s in payload["sources"].items():
             out.append(
                 f"{name}: {s['courses_succeeded']} course(s) read, {s['courses_failed']} failed"
@@ -635,6 +663,9 @@ def _render(payload: dict[str, Any], *, markdown: bool) -> str:
                 ("grades", "observed_grade_item_count"),
                 ("announcements", "observed_announcement_count"),
             ):
+                if label not in requested:
+                    parts.append(f"{label}: not requested")
+                    continue
                 value = c[key]
                 parts.append(f"{label}: {'read failed' if value is None else value}")
             bullet(f"{esc(c['course']['code'])} — {esc(c['course']['name'])}: " + "; ".join(parts))
