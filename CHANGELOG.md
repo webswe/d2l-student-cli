@@ -5,6 +5,18 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l snapshot history FILE1.json FILE2.json [...]` (new, read-only, offline): summarizes several saved
+  snapshots as a chronological sequence. Files (2-20, explicitly named, never discovered) are ordered by
+  their own validated `generated_at` instant - not by name or argument order - and equal instants are
+  refused; each consecutive pair goes through the existing comparison engine, so statuses, grade-label and
+  identity rules and the "absence is not deletion" evidence rules are unchanged. Output separates change
+  events from unique records and lists incomparable sources; it carries field names only (no grade values,
+  bodies or URLs) and always states that snapshot files carry no provider origin, so same-origin continuity
+  is not verified. Options: `--course ID`, `--source`, `--format text|markdown`, `--json` (new
+  `snapshot_history` v1 envelope), `--output`. Validation reuses the bounded `snapshot compare` loader with
+  extra aggregate bounds (64 MiB, 400,000 records) and a changed-file check; it touches no network,
+  credentials, configuration or provider service and never modifies the inputs. See
+  `docs/SNAPSHOT_HISTORY.md`.
 - `d2l academic search --group-by course|source` and `--title-only` (new, optional): `--group-by source`
   arranges the text report by source (each section shows how many courses were read ok or failed and their
   completeness, and every line keeps its course code); with either grouping the JSON gains additive `group_by`
