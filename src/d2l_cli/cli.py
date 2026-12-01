@@ -184,6 +184,16 @@ from d2l_cli.snapshot_history import (
     history_json,
     render_history,
 )
+from d2l_cli.snapshot_history_search import (
+    DEFAULT_LIMIT as HSEARCH_DEFAULT_LIMIT,
+)
+from d2l_cli.snapshot_history_search import (
+    MAX_LIMIT as HSEARCH_MAX_LIMIT,
+)
+from d2l_cli.snapshot_history_search import (
+    history_search_json,
+    render_history_search,
+)
 from d2l_cli.snapshot_inspect import (
     DEFAULT_LIMIT as INSPECT_DEFAULT_LIMIT,
 )
@@ -1242,6 +1252,77 @@ def snapshot_timeline_command(
     else:
         _emit_report(
             render_timeline(payload, markdown=output_format == "markdown"), destination=destination
+        )
+
+
+@snapshot_app.command("history-search")
+def snapshot_history_search_command(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            metavar="SNAPSHOT.json...",
+            help=f"{MIN_SNAPSHOTS}-{MAX_SNAPSHOTS} saved `snapshot --json` exports.",
+        ),
+    ],
+    query: str = typer.Option(
+        ..., "--query", help="Case-insensitive text to find (local, 1-100 printable characters)."
+    ),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Numeric course id to keep (repeatable, at most 20)."),
+    ] = None,
+    source: Annotated[
+        list[str] | None,
+        typer.Option("--source", help="assignments, grades or announcements (repeatable)."),
+    ] = None,
+    limit: int = typer.Option(
+        HSEARCH_DEFAULT_LIMIT, "--limit", help=f"Maximum results (1-{HSEARCH_MAX_LIMIT})."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned search JSON."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Search several saved snapshots offline (no login, network or writes).
+
+    Assignments and announcements are grouped by provider id (renames keep their identity); grade
+    items have no identity and are listed individually. Same-origin continuity is not verified.
+    """
+    if not MIN_SNAPSHOTS <= len(paths) <= MAX_SNAPSHOTS:
+        _usage_error(f"give between {MIN_SNAPSHOTS} and {MAX_SNAPSHOTS} snapshot files")
+    try:
+        folded = validate_search_text(query)
+    except ValueError:
+        _usage_error("--query must be 1-100 printable characters")
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(x not in SOURCES for x in chosen):
+        _usage_error("--source must be assignments, grades or announcements (each at most once)")
+    ids = tuple(course or ())
+    if len(ids) > 20 or len(set(ids)) != len(ids) or any(not is_numeric_id(c) for c in ids):
+        _usage_error("--course must be a numeric course id (each at most once, at most 20)")
+    if not 1 <= limit <= HSEARCH_MAX_LIMIT:
+        _usage_error(f"--limit must be between 1 and {HSEARCH_MAX_LIMIT}")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        payload = history_search_json(
+            list(paths),
+            query=folded,
+            courses=ids,
+            sources=tuple(x for x in SOURCES if x in chosen) or SOURCES,
+            limit=limit,
+        )
+    except HistoryInputError as exc:
+        where = f" (input {exc.position})" if exc.position else ""
+        _fail(json_output=json_output, message=f"cannot search history: {exc.code}{where}")
+    except CompareInputError as exc:
+        _fail(json_output=json_output, message=f"cannot search history: {exc.code}")
+    if json_output:
+        _emit_report(json.dumps(payload) + "\n", destination=destination)
+    else:
+        _emit_report(
+            render_history_search(payload, markdown=output_format == "markdown"),
+            destination=destination,
         )
 
 
