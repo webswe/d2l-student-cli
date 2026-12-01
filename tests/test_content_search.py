@@ -152,14 +152,14 @@ def test_hostile_titles_are_sanitized_in_text_and_json() -> None:
             "1",
             "Mod\x1b]0;x\x07 https://evil.test/a?t=1",
             None,
-            topic("2", "Re\x1b[31mading‮", "1", "Ty\x1b[0mpe"),
+            topic("2", "Re\x1b[31mading\u202e", "1", "Ty\x1b[0mpe"),
         )
     )
     result = search_content(hostile, query=validate_search_text("reading"))
     blob = render_content_search_text(result) + json.dumps(content_search_json(result))
     for bad in ("\x1b", "\x07", "evil.test", "t=1"):
         assert bad not in blob
-    assert "\\u202e" not in blob and "‮" not in blob
+    assert "\\u202e" not in blob and "\u202e" not in blob
 
 
 def test_search_is_iterative_and_handles_maximum_depth_and_width() -> None:

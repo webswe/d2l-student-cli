@@ -446,8 +446,8 @@ def test_urls_and_markdown_like_text_stay_plain_data() -> None:
 
 
 def test_unicode_edge_cases_survive_without_control_effects() -> None:
-    post = parse(raw_post(1, Message={"Text": "café ‮evil‬ ​zw \U0001f600"}))
-    assert post.body is not None and "‮" not in post.body and "café" in post.body
+    post = parse(raw_post(1, Message={"Text": "café \u202eevil\u202c \u200bzw \U0001f600"}))
+    assert post.body is not None and "\u202e" not in post.body and "café" in post.body
 
 
 def test_the_original_body_is_never_in_an_error_message() -> None:

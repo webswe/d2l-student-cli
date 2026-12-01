@@ -5,6 +5,14 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Test-source hygiene: literal bidirectional-override, zero-width and control characters in 12 test files
+  were replaced by explicit escapes (each file's syntax tree was verified identical, and the suite result is
+  unchanged), and a guard test now fails if one reappears in `src`, `tests` or `scripts`. No runtime change.
+- Added a student-workflow scenario suite covering one and twenty courses, non-Latin names, empty and
+  partial reads, grade items without a displayed grade, announcements without timestamps, filters that match
+  nothing, snapshot comparison with a failed source, hostile Markdown, invalid export destinations, a closed
+  pipe, an expired session, request-budget exhaustion and agent JSON purity, plus a check that presentation
+  options (`--sort`, `--search`, `--limit`, `--format`, `--json`, ...) never change the provider reads.
 - `assignments dashboard` text and Markdown now summarize the shown rows by date evidence ("Of the 5
   shown: 3 with a recognized displayed due date, 2 with none."), so a student sees how many deadlines are
   unknown without scanning. It counts only shown rows and states no overdue, late or completed status.

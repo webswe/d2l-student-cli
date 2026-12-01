@@ -65,3 +65,12 @@ uv export --frozen --no-dev --no-emit-project --no-hashes -o runtime-requirement
 uvx pip-audit -r runtime-requirements.txt --no-deps --disable-pip
 ```
 
+
+## Hidden characters in source
+
+Python files under `src`, `tests` and `scripts` must not contain literal bidirectional overrides,
+zero-width or other invisible format characters, or control characters; `tests/test_source_hygiene.py`
+fails if one appears. Build hostile provider text in tests with explicit escapes or `chr()` (for example
+`"evil" + chr(0x202E) + "gnp.exe"`) so a reviewer sees exactly what the test sends. Replacing a literal
+with its escape inside an ordinary string literal does not change the string (one pass over the test
+suite was verified by comparing each file's syntax tree before and after).

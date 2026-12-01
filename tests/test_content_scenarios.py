@@ -72,13 +72,13 @@ def test_hostile_titles_cannot_inject_terminal_controls_or_urls() -> None:
     hostile = ContentTree(
         "42",
         (
-            mod(1, "A\x1b[31mred\x1b[0m ‮evil", (topic(2, "https://evil.example/x?t=s3cr3t"),)),
+            mod(1, "A\x1b[31mred\x1b[0m \u202eevil", (topic(2, "https://evil.example/x?t=s3cr3t"),)),
             mod(3, "   "),
         ),
         3,
     )
     text = render_tree_text(hostile)
-    assert "\x1b" not in text and "‮" not in text
+    assert "\x1b" not in text and "\u202e" not in text
     assert "evil.example" not in text and "s3cr3t" not in text
     assert "(untitled)" in text and "[URL omitted]" in text
 

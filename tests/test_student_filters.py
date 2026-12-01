@@ -196,7 +196,7 @@ def test_invalid_filters_exit_2_before_any_provider_access(
         ("grades", "overview", "--search", "   "),
         ("grades", "overview", "--search", "x" * 101),
         ("grades", "overview", "--search", "a\x1b[31mb"),
-        ("grades", "overview", "--search", "a‮b"),
+        ("grades", "overview", "--search", "a\u202eb"),
         ("grades", "overview", "--source-status", "bogus"),
         ("grades", "overview", "--items-per-course", "0"),
         ("assignments", "dashboard", "--limit", "0"),
@@ -256,7 +256,7 @@ def test_view_payload_renderers_accept_filtered_payloads_directly() -> None:
 def test_normalize_and_validate_helpers() -> None:
     assert normalize_search_text("  ＱＵＩＺ\t1 ") == "quiz 1"
     assert validate_search_text("Straße") == "strasse"
-    for bad in ("", " ", "​", "a" * 101, "a\x00b"):
+    for bad in ("", " ", "\u200b", "a" * 101, "a\x00b"):
         with pytest.raises(ValueError):
             validate_search_text(bad)
 
