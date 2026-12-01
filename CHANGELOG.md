@@ -5,6 +5,14 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `assignments plan --group-by course` now prints (and the JSON groups carry) a per-course workload line:
+  rows shown, how many have a recognized displayed due date, on how many distinct displayed dates, and how
+  many have none, plus the saved completeness. Counts cover only the rows shown; a failed course read has no
+  line and is not called empty. `--group-by date` output and JSON are unchanged. `assignments plan --output`
+  export (already provided by the shared exclusive exporter) now has dedicated regression coverage: exact
+  match with the printed report, refusal of existing files, unsafe names, mismatched extensions and link
+  parents, no file on total failure, partial reports marked partial, fixed write-failure codes and no extra
+  provider reads. Assignment dates are still never combined with calendar events or compared with the clock.
 - `d2l academic search --query TEXT` (new, read-only): finds a title across assignments, grade items and
   announcements (default) and, opt-in with `--source content`, course content, so a student does not have to
   know which source holds an item. Local, case-insensitive, Unicode-folded matching over records the
