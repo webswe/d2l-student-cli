@@ -5,6 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l snapshot compare OLD.json NEW.json --summary` (new, optional, text only): prints a concise digest of
+  the existing comparison (differences by status and source, affected courses, sources that could not be
+  compared, and whether the result contains uncertainty) instead of every change. It stays offline (the two
+  named files only, no credentials, browser or writes), never repeats record values, treats a record missing
+  without boundary evidence as "not provably removed" rather than a difference, and cannot be combined with
+  `--json`. Default text and the comparison JSON are unchanged.
 - `d2l content tree --module <id>` and `d2l content search --module <id>` (new, optional): show or search
   only one exact module (by its numeric id) and what is inside it, so a deeply nested module can be read
   without printing the whole tree. Scoping is local to the single table-of-contents read, so there is no

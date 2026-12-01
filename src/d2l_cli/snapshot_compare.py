@@ -473,3 +473,135 @@ def render_comparison_text(result: dict[str, Any]) -> str:
     if omitted:
         lines.append(f"... {omitted} more change(s) omitted from text; use --json for all.")
     return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------- summary
+
+SUMMARY_COURSE_LIMIT = 20
+_DIFFERENCE_STATUSES = ("changed", "newly_observed", "not_observed")
+_UNCERTAIN_STATUSES = ("ambiguous", "unknown_due_to_incomplete_source")
+
+
+def summarize_comparison(result: dict[str, Any]) -> dict[str, Any]:
+    """Digest of an existing comparison result; adds no new comparison logic.
+
+    Everything is derived from ``result`` (already sanitized and bounded), so the summary
+    can never be more certain than the comparison it condenses.
+    """
+    by_source: dict[str, dict[str, int]] = {
+        s: {k: 0 for k in (*_DIFFERENCE_STATUSES, *_UNCERTAIN_STATUSES)} for s in SOURCES
+    }
+    affected: list[str] = []
+    incomparable: list[dict[str, str]] = []
+    course_level = 0
+    for course in result["courses"]:
+        ref = course["course"]
+        label = f"{ref['id']} {_shown(ref['code'])}"
+        touched = False
+        if course["presence"] != "both":
+            course_level += 1
+            touched = True
+        for source, meta in course["sources"].items():
+            if meta["comparison"] != "compared":
+                incomparable.append(
+                    {"course": label, "source": source, "reason": str(meta["reason"])}
+                )
+        for change in course["changes"]:
+            by_source[change["source"]][change["status"]] += 1
+            touched = touched or change["status"] in (*_DIFFERENCE_STATUSES, *_UNCERTAIN_STATUSES)
+        if touched:
+            affected.append(label)
+    totals = {
+        status: sum(counts[status] for counts in by_source.values())
+        for status in (*_DIFFERENCE_STATUSES, *_UNCERTAIN_STATUSES)
+    }
+    differences = sum(totals[s] for s in _DIFFERENCE_STATUSES) + course_level
+    uncertain = bool(
+        incomparable
+        or totals["ambiguous"]
+        or totals["unknown_due_to_incomplete_source"]
+        or totals["not_observed"]
+    )
+    return {
+        "differences_observed": differences,
+        "course_level_differences": course_level,
+        "by_status": totals,
+        "by_source": by_source,
+        "courses_affected": affected,
+        "incomparable_sources": incomparable,
+        "contains_uncertainty": uncertain,
+    }
+
+
+def render_summary_text(result: dict[str, Any]) -> str:
+    """Concise, inert digest. Bounded: at most ``SUMMARY_COURSE_LIMIT`` course labels."""
+    digest = summarize_comparison(result)
+    old, new = result["old"], result["new"]
+    lines = [
+        "Snapshot comparison summary (offline; two saved exports)",
+        f"old: generated {old['generated_at']}; partial={str(old['partial']).lower()}; "
+        f"{old['course_count']} course(s)",
+        f"new: generated {new['generated_at']}; partial={str(new['partial']).lower()}; "
+        f"{new['course_count']} course(s)",
+    ]
+    totals = digest["by_status"]
+    n = digest["differences_observed"]
+    if n:
+        lines.append(
+            f"Differences observed: {n} (changed {totals['changed']}, newly observed "
+            f"{totals['newly_observed']}, not observed in newer {totals['not_observed']}"
+            + (
+                f", course-level {digest['course_level_differences']}"
+                if digest["course_level_differences"]
+                else ""
+            )
+            + ")."
+        )
+        for source in SOURCES:
+            counts = digest["by_source"][source]
+            parts = [
+                f"{counts[k]} {k.replace('_', ' ')}" for k in (*_DIFFERENCE_STATUSES,) if counts[k]
+            ]
+            if parts:
+                lines.append(f"  {source}: " + ", ".join(parts))
+    else:
+        lines.append("Differences observed: 0 in the sources that could be compared.")
+    if totals["unknown_due_to_incomplete_source"]:
+        lines.append(
+            f"Missing from the newer export but not provably removed (coverage not proven "
+            f"complete): {totals['unknown_due_to_incomplete_source']}."
+        )
+    if totals["ambiguous"]:
+        lines.append(
+            f"Ambiguous (repeated identity, not compared by value): {totals['ambiguous']}."
+        )
+    affected = digest["courses_affected"]
+    if affected:
+        shown = affected[:SUMMARY_COURSE_LIMIT]
+        more = len(affected) - len(shown)
+        lines.append(
+            f"Courses affected ({len(affected)}): "
+            + ", ".join(shown)
+            + (f", and {more} more" if more else "")
+        )
+    incomparable = digest["incomparable_sources"]
+    if incomparable:
+        lines.append(f"Could not be compared ({len(incomparable)} source comparison(s)):")
+        for entry in incomparable[:SUMMARY_COURSE_LIMIT]:
+            lines.append(f"  {entry['course']} {entry['source']}: {entry['reason']}")
+        if len(incomparable) > SUMMARY_COURSE_LIMIT:
+            lines.append(f"  ... and {len(incomparable) - SUMMARY_COURSE_LIMIT} more")
+    lines.append(
+        "Uncertainty: "
+        + (
+            "yes - some sources failed, were not requested, or lack complete-coverage evidence; "
+            "a record missing from the newer export is not proof it was deleted."
+            if digest["contains_uncertainty"]
+            else "none flagged by the saved evidence (still not a verified provider history)."
+        )
+    )
+    lines.append(
+        "Displayed grade strings are not official grade calculations. Run without --summary "
+        "for every change."
+    )
+    return "\n".join(lines) + "\n"

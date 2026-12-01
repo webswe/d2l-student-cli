@@ -66,6 +66,33 @@ counters, the evidence notes, then per course a line per source
 `[status] source: label; detail` line per change. At most 500 change lines are
 printed; the remainder is counted and `--json` carries all of them.
 
+## Concise summary (`--summary`)
+
+`d2l snapshot compare OLD.json NEW.json --summary` prints a short digest instead of every change. It is
+derived from the same comparison result (no extra comparison logic), reads only the two named files, never
+contacts Brightspace, opens Credential Manager or a browser, and writes nothing. It cannot be combined with
+`--json` (exit 2, before any file is read); default text and JSON are unchanged.
+
+```text
+Snapshot comparison summary (offline; two saved exports)
+old: generated 2026-01-01T00:00:00+00:00; partial=false; 2 course(s)
+new: generated 2026-01-08T00:00:00+00:00; partial=false; 2 course(s)
+Differences observed: 2 (changed 1, newly observed 1, not observed in newer 0).
+  assignments: 1 changed
+  announcements: 1 newly observed
+Courses affected (1): 101 FIC101
+Could not be compared (1 source comparison(s)):
+  102 FIC102 grades: source_failed
+Uncertainty: yes - some sources failed, were not requested, or lack complete-coverage evidence; ...
+```
+
+It shows counts by status and source, the affected courses (at most 20 listed), every source comparison that
+could not be made (failed or unrequested sources), repeated-identity items it did not compare by value, and
+records missing from the newer export without boundary evidence ("not provably removed", never counted as a
+difference or as deletion). It never repeats record values, so it cannot leak a grade string, and displayed
+grade strings are explicitly not official grade calculations. "Differences observed: 0" means none were found
+in the sources that could be compared; it is not a verified provider history.
+
 ## JSON schema (comparison v1)
 
 ```json
