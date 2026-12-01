@@ -45,6 +45,7 @@ from d2l_cli.academic_views import (
     DEFAULT_ITEMS_PER_COURSE,
     MAX_DASHBOARD_LIMIT,
     MAX_ITEMS_PER_COURSE,
+    STUDENT_SOURCES,
     ViewFilters,
     announcements_overview_json,
     assignments_dashboard_json,
@@ -2452,11 +2453,21 @@ def student_overview(
     ] = None,
     max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
     all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    source: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--source",
+            help="Read only this source: assignments, grades or announcements (repeatable).",
+        ),
+    ] = None,
     output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
     """Observed record counts across courses. Counts are not provider totals."""
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(s not in STUDENT_SOURCES for s in chosen):
+        _usage_error("--source must be assignments, grades or announcements (each at most once)")
     _run_academic_view(
-        sources=("assignments", "grades", "announcements"),
+        sources=tuple(s for s in STUDENT_SOURCES if s in chosen) or STUDENT_SOURCES,
         json_output=json_output,
         output_format=output_format,
         course=course or [],

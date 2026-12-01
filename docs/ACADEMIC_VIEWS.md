@@ -143,6 +143,27 @@ after `--due-date`.
 * `--sort due` orders recognized dates ascending; ties and unrecognized dates
   keep course/provider order, with unrecognized dates last.
 
+## `student overview` focused reports
+
+`d2l student overview` reads all three sources for each selected course by default. For a focused report
+use `--course` (repeatable, id, code or name) and `--source assignments|grades|announcements`
+(repeatable, each at most once; invalid values exit 2 before credentials):
+
+```text
+d2l student overview --course BIO200 --source assignments --source grades
+```
+
+Only the requested sources are read (one existing read per selected course and requested source, plus the
+single course-list read), and a failure in a source you did not request cannot mark the report partial.
+Counts are observed record counts, never provider totals; no average, final grade, pass/fail, "new" or
+"unread" is derived.
+
+When a subset is chosen the JSON gains `requested_sources` (canonical order) and the counts of unrequested
+sources are `null` in `totals` and per course (a successful read with no records is `0`; a failed read is
+`null` with a `failed` per-source status; an unrequested source has no `sources` entry). Text and Markdown
+print `Not requested (not read, not zero)` and `<source>: not requested`. Naming all three sources, or none,
+produces the original envelope with no `requested_sources` key.
+
 ## `announcements overview`
 
 Extra option: `--items-per-course N` (1-100, default 25).

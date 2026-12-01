@@ -5,6 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l student overview --source <name>` (new, optional, repeatable): read and summarize only the chosen
+  sources (`assignments`, `grades`, `announcements`), so a focused report does not fetch unused sources.
+  Combined with `--course` it gives a one-course, one-source summary. Unrequested sources are reported as
+  "not requested" (JSON `null` counts and a new `requested_sources` list), never as zero, empty or failed.
+  Without `--source`, or naming all three, the output and JSON are unchanged. Service-call accounting is
+  one read per selected course and requested source.
 - Test-source hygiene: literal bidirectional-override, zero-width and control characters in 12 test files
   were replaced by explicit escapes (each file's syntax tree was verified identical, and the suite result is
   unchanged), and a guard test now fails if one reappears in `src`, `tests` or `scripts`. No runtime change.
