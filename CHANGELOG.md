@@ -5,6 +5,18 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l snapshot history-search FILE1.json FILE2.json [...] --query TEXT` (new, read-only, offline): searches
+  assignments (name), grade items (label) and announcements (title or saved body) across 2-20 explicitly named
+  saved snapshots and shows which captures contain each record. Assignments and announcements are one result
+  per `(course id, provider record id)` - never merged by title, and a record renamed between captures keeps
+  its identity - while grade items, which have no provider identity, are listed as individual observations
+  with their saved position. Non-matching snapshots are classified (course absent, source failed, source not
+  requested, not found with or without strongest coverage evidence) and never presented as proof of absence;
+  results carry a validated `snapshot timeline` command template (never executed, no paths). Options:
+  `--course`, `--source`, `--limit`, `--format text|markdown`, `--json` (new `snapshot_history_search` v1
+  envelope), `--output`. Reuses the `snapshot history` input pipeline and bounds (plus caps on retained
+  matches), reports `origin_verified: false`, never prints announcement bodies or grade values, and touches no
+  network, credentials, configuration or provider service. See `docs/SNAPSHOT_HISTORY_SEARCH.md`.
 - `d2l snapshot timeline FILE1.json FILE2.json [...] --course ID --source assignments|announcements --id ID`
   (new, read-only, offline): traces ONE record across 2-20 saved snapshots. Identity is course id plus the
   provider record id (never a title); grade items are refused because they have no provider identity. Every

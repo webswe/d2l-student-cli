@@ -13,6 +13,9 @@ d2l snapshot timeline sept.json oct.json --course 101 --source announcements --i
 
 ## Identifying a record
 
+`snapshot history-search FILES --query TEXT` lists matching records across the same files with a ready
+`timeline` command template (see [SNAPSHOT_HISTORY_SEARCH.md](SNAPSHOT_HISTORY_SEARCH.md)).
+
 * Identity is the **course id plus the provider record id**: `(course, assignment id)` or
   `(course, announcement id)`. Titles are never identities.
 * `snapshot inspect FILE --course 101 --source assignments` (or `--search TEXT`) prints each record's `id`;

@@ -181,6 +181,7 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l snapshot --json` | Emits a bounded, versioned academic snapshot with per-source statuses. |
 | `uv run d2l snapshot --format markdown` | Renders that same bounded snapshot as a safe Markdown report. |
 | `uv run d2l snapshot --json --output snap.json` | Writes the snapshot to a **new** local file (never overwrites). See docs/REPORT_EXPORT.md. |
+| `uv run d2l snapshot history-search a.json b.json [c.json ...] --query TEXT [--course <id>] [--source <s>] [--json]` | Search assignments, grade items and announcements across 2-20 saved snapshots; records keep their provider identity across renames. Offline; origin not verified. See docs/SNAPSHOT_HISTORY_SEARCH.md. |
 | `uv run d2l snapshot timeline a.json b.json [c.json ...] --course <id> --source assignments --id <record id> [--json]` | Trace one assignment or announcement across 2-20 saved snapshots with explicit observation states. Offline; origin not verified. See docs/SNAPSHOT_TIMELINE.md. |
 | `uv run d2l snapshot history a.json b.json [c.json ...] [--course <id>] [--source <s>] [--json]` | Chronological summary of observed changes across 2-20 saved snapshots (consecutive pairs only). Offline; origin not verified. See docs/SNAPSHOT_HISTORY.md. |
 | `uv run d2l snapshot inspect snap.json [--course <c>] [--source <s>] [--search TEXT] [--summary] [--json]` | Explore one saved snapshot offline: course and source states, records and local search. No login or network. See docs/SNAPSHOT_INSPECT.md. |
