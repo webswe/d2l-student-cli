@@ -4,7 +4,8 @@
 over time, without signing in. It orders the files by their own timestamps and compares each *consecutive*
 pair with the existing comparison engine ([SNAPSHOT_COMPARE.md](SNAPSHOT_COMPARE.md)). It is an observation
 of saved files, not an authoritative Brightspace audit record. To explore one file use
-[SNAPSHOT_INSPECT.md](SNAPSHOT_INSPECT.md).
+[SNAPSHOT_INSPECT.md](SNAPSHOT_INSPECT.md); to follow a single assignment or announcement across the same files use
+[`snapshot timeline`](SNAPSHOT_TIMELINE.md).
 
 ```text
 d2l snapshot history sept.json oct.json nov.json

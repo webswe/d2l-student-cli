@@ -5,6 +5,18 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l snapshot timeline FILE1.json FILE2.json [...] --course ID --source assignments|announcements --id ID`
+  (new, read-only, offline): traces ONE record across 2-20 saved snapshots. Identity is course id plus the
+  provider record id (never a title); grade items are refused because they have no provider identity. Every
+  snapshot gets an explicit state - observed, not observed (strongest coverage evidence), missing with
+  insufficient evidence, ambiguous, source failed, source not requested or course not present - and each
+  adjacent pair is decided by the existing comparison engine, so a record first seen is not called created,
+  one that stops appearing is not called deleted, and nothing is inferred between captures. Assignment output
+  shows displayed title, due date, status and score changes (no overdue/late/completed claims); announcement
+  bodies are never printed. Options: `--format text|markdown`, `--json` (new `snapshot_record_timeline` v1
+  envelope), `--output`. It reuses the `snapshot history` input pipeline (bounds, timestamp ordering,
+  duplicate-instant refusal, changed-file check), always reports `origin_verified: false`, and touches no
+  network, credentials, configuration or provider service. See `docs/SNAPSHOT_TIMELINE.md`.
 - `d2l snapshot history FILE1.json FILE2.json [...]` (new, read-only, offline): summarizes several saved
   snapshots as a chronological sequence. Files (2-20, explicitly named, never discovered) are ordered by
   their own validated `generated_at` instant - not by name or argument order - and equal instants are

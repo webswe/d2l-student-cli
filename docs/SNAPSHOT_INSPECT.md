@@ -9,6 +9,9 @@ d2l snapshot --json > snap.json          # saved earlier (UTF-8; PowerShell `>` 
 d2l snapshot inspect snap.json --course BIO200 --source assignments --search research
 ```
 
+To trace one record you found here across several snapshots, pass its `id` to
+[`snapshot timeline`](SNAPSHOT_TIMELINE.md) with the same `--course` and `--source` (assignments or announcements).
+
 ## Offline contract
 
 The command reads only the file you name. It makes no network request, never opens Credential Manager,

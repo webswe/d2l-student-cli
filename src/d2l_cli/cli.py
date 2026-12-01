@@ -202,6 +202,13 @@ from d2l_cli.snapshot_service import (
     Snapshot,
     SnapshotService,
 )
+from d2l_cli.snapshot_timeline import (
+    GRADE_UNSUPPORTED,
+    TIMELINE_SOURCES,
+    TimelineSelectionError,
+    render_timeline,
+    timeline_json,
+)
 from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 from d2l_cli.text_search import validate_search_text
@@ -1183,6 +1190,58 @@ def snapshot_history_command(
     else:
         _emit_report(
             render_history(payload, markdown=output_format == "markdown"), destination=destination
+        )
+
+
+@snapshot_app.command("timeline")
+def snapshot_timeline_command(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            metavar="SNAPSHOT.json...",
+            help=f"{MIN_SNAPSHOTS}-{MAX_SNAPSHOTS} saved `snapshot --json` exports.",
+        ),
+    ],
+    course: str = typer.Option(..., "--course", help="Exact numeric course id."),
+    source: str = typer.Option(..., "--source", help="assignments or announcements."),
+    record_id: str = typer.Option(..., "--id", help="Exact provider record id (numeric)."),
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned timeline JSON."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Trace ONE assignment or announcement across saved snapshots, offline.
+
+    Find the ids with `snapshot inspect FILE --course ID --source assignments`. Identity is the
+    course id plus the provider record id; grade items cannot be traced. Same-origin continuity
+    is not verified: snapshot files carry no provider origin.
+    """
+    if not MIN_SNAPSHOTS <= len(paths) <= MAX_SNAPSHOTS:
+        _usage_error(f"give between {MIN_SNAPSHOTS} and {MAX_SNAPSHOTS} snapshot files")
+    if source == "grades":
+        _usage_error(GRADE_UNSUPPORTED)
+    if source not in TIMELINE_SOURCES:
+        _usage_error("--source must be assignments or announcements")
+    if not is_numeric_id(course):
+        _usage_error("--course must be a numeric course id")
+    if not is_numeric_id(record_id):
+        _usage_error("--id must be a numeric provider record id")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        payload = timeline_json(list(paths), course_id=course, source=source, record_id=record_id)
+    except HistoryInputError as exc:
+        where = f" (input {exc.position})" if exc.position else ""
+        _fail(json_output=json_output, message=f"cannot build timeline: {exc.code}{where}")
+    except CompareInputError as exc:
+        _fail(json_output=json_output, message=f"cannot build timeline: {exc.code}")
+    except TimelineSelectionError as exc:
+        _usage_error(str(exc))
+    if json_output:
+        _emit_report(json.dumps(payload) + "\n", destination=destination)
+    else:
+        _emit_report(
+            render_timeline(payload, markdown=output_format == "markdown"), destination=destination
         )
 
 

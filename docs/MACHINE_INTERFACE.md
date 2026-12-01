@@ -10,6 +10,8 @@ The additive, offline `snapshot inspect --json` envelope (`snapshot_inspection`,
 [SNAPSHOT_INSPECT.md](SNAPSHOT_INSPECT.md).
 The additive, offline `snapshot history --json` envelope (`snapshot_history`, `schema_version` 1) is specified in
 [SNAPSHOT_HISTORY.md](SNAPSHOT_HISTORY.md).
+The additive, offline `snapshot timeline --json` envelope (`snapshot_record_timeline`, `schema_version` 1) is specified in
+[SNAPSHOT_TIMELINE.md](SNAPSHOT_TIMELINE.md).
 The additive, offline `diagnostics --json` command is specified in
 [DIAGNOSTICS.md](DIAGNOSTICS.md). It never reads a saved session or contacts a
 provider.
