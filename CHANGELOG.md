@@ -5,6 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l content tree --module <id>` and `d2l content search --module <id>` (new, optional): show or search
+  only one exact module (by its numeric id) and what is inside it, so a deeply nested module can be read
+  without printing the whole tree. Scoping is local to the single table-of-contents read, so there is no
+  extra provider request. An absent, non-unique or topic id is refused (never resolved by name), depth and
+  line bounds still apply, and the default output and JSON are unchanged (`scope` and `module_id` appear
+  only when `--module` is used).
 - Test-source hygiene: literal bidirectional-override, zero-width and control characters in 12 test files
   were replaced by explicit escapes (each file's syntax tree was verified identical, and the suite result is
   unchanged), and a guard test now fails if one reappears in `src`, `tests` or `scripts`. No runtime change.
