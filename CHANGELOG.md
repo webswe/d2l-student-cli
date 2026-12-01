@@ -14,6 +14,14 @@ All notable user-visible changes are recorded here. The project follows the vers
   course read it reports both facts. JSON is unchanged. Regression tests cover recognized and missing
   dates, stable ties, wall-clock values in daylight-saving gap and fold hours, partial failures across
   displays, 1/50/500-row workloads and hostile titles.
+- `d2l courses list --ids` (new, optional): adds the numeric course id as a first text column so the id
+  needed by `--course <id>` commands can be read without `--json`. The default listing and all JSON are
+  unchanged, and no extra provider request is made. Course text is sanitized as before.
+- `d2l courses resolve --explain` (new, optional, text only): also prints on stderr which rule matched
+  (course id, exact code, exact name, unique prefix or unique substring). Stdout, JSON, the match precedence
+  and the refusal to pick among ties are unchanged; `--explain` cannot be combined with `--json`.
+- Documented and froze the cross-course course ordering (numeric-id string order, e.g. `1, 10, 2`) as a
+  compatibility decision; no ordering was changed.
 - Fixed: human-readable output no longer crashes with an uncaught `UnicodeEncodeError` traceback when stdout
   or stderr use a code page or pipe that cannot encode a character (for example the em dash in report
   headings, or non-Latin course names, on a legacy Windows code page). Unencodable characters now print as

@@ -703,8 +703,13 @@ def courses_list(
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
     ),
+    show_ids: bool = typer.Option(
+        False,
+        "--ids",
+        help="Text only: add each course's numeric id as a first column. JSON always has ids.",
+    ),
 ) -> None:
-    """List your enrolled courses."""
+    """List your enrolled courses (text: code, name, semester; --ids adds the numeric id)."""
     config = _load_cli_config()
     auth = _build_auth_service(config)
 
@@ -726,10 +731,14 @@ def courses_list(
         typer.echo("No courses found.")
         return
     for course in courses:
-        typer.echo(
-            f"{_terminal_text(course.code)}\t{_terminal_text(course.name)}\t"
-            f"{_terminal_text(course.semester_name)}"
-        )
+        columns = [
+            _terminal_text(course.code),
+            _terminal_text(course.name),
+            _terminal_text(course.semester_name),
+        ]
+        if show_ids:
+            columns.insert(0, _terminal_text(course.id))
+        typer.echo("\t".join(columns))
 
 
 @assignments_app.command("list")
@@ -2085,12 +2094,25 @@ def discussions_posts(
 def courses_resolve(
     query: str = typer.Argument(..., help="Course id, code, name, or unambiguous partial name."),
     json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+    explain: bool = typer.Option(
+        False,
+        "--explain",
+        help="Text only: also say, on stderr, which rule matched (stdout is unchanged).",
+    ),
 ) -> None:
-    """Resolve one active, accessible course without making a course-specific request."""
+    """Resolve one active, accessible course without making a course-specific request.
+
+    Prints id, code and name (tab-separated). An ambiguous query is refused and its candidates are
+    listed; pass the numeric id or a more specific code or name.
+    """
+    if explain and json_output:
+        _usage_error("--explain is for text output and cannot be combined with --json")
     config = _load_cli_config()
     try:
         headers = _build_auth_service(config).header_provider()
-        course = CourseResolver(_build_course_service(config, headers)).resolve(query)
+        course, matched_by = CourseResolver(
+            _build_course_service(config, headers)
+        ).resolve_explained(query)
     except CourseResolutionError as exc:
         _fail(json_output=json_output, message=course_error_message(exc, _terminal_text))
     except D2LError as exc:
@@ -2098,7 +2120,11 @@ def courses_resolve(
     if json_output:
         typer.echo(json.dumps({"course": _course_to_json(course)}))
     else:
-        typer.echo(f"{_terminal_text(course.id)}\t{_terminal_text(course.code)}\t{_terminal_text(course.name)}")
+        typer.echo(
+            f"{_terminal_text(course.id)}\t{_terminal_text(course.code)}\t{_terminal_text(course.name)}"
+        )
+        if explain:
+            typer.echo(f"matched by: {matched_by}", err=True)
 
 
 def _content_node_to_json(node: ContentNode) -> dict[str, Any]:

@@ -105,6 +105,12 @@ printing; see [REPORT_EXPORT.md](REPORT_EXPORT.md).
 | `courses[].source` | `{status: success|failed, completeness, error_code}`; `error_code` is a stable class name, never a provider message |
 
 Courses are ordered by numeric-ID string order (existing snapshot behavior).
+
+*Compatibility decision (Session XI):* this order is part of the documented contract and of the JSON
+`courses` array, so ids such as `1, 10, 2` sort as text. It is unchanged. Brightspace org-unit ids are
+normally the same length, where text and numeric order agree, so a numeric order would help little and
+would silently reorder existing JSON for scripts and agents. A test freezes the current order; an opt-in
+ordering would need its own compatibility review.
 Within a course, records keep **provider order**; rows are never collapsed.
 
 ## `grades overview`
