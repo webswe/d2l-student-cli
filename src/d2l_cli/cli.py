@@ -41,6 +41,25 @@ from d2l_cli.academic_overview_service import (
     AcademicOverviewResult,
     AcademicOverviewService,
 )
+from d2l_cli.academic_search import (
+    DEFAULT_LIMIT as SEARCH_DEFAULT_LIMIT,
+)
+from d2l_cli.academic_search import (
+    DEFAULT_SEARCH_SOURCES,
+    SEARCH_SOURCES,
+    render_search,
+    run_search,
+    search_json,
+)
+from d2l_cli.academic_search import (
+    MAX_LIMIT as SEARCH_MAX_LIMIT,
+)
+from d2l_cli.academic_search import (
+    is_partial as search_is_partial,
+)
+from d2l_cli.academic_search import (
+    is_total_failure as search_is_total_failure,
+)
 from d2l_cli.academic_views import (
     DEFAULT_ITEMS_PER_COURSE,
     MAX_DASHBOARD_LIMIT,
@@ -249,7 +268,9 @@ validate_app = typer.Typer(
 )
 app.add_typer(validate_app, name="validate")
 student_app = typer.Typer(help="Student-oriented summaries composed from existing reads.")
+academic_app = typer.Typer(help="Read-only discovery across existing academic sources.")
 app.add_typer(student_app, name="student")
+app.add_typer(academic_app, name="academic")
 
 snapshot_app = typer.Typer(
     help="Bounded academic snapshot (default), or offline comparison of two exports.",
@@ -2573,6 +2594,98 @@ def student_overview(
         build=student_overview_json,
         output=output,
     )
+
+
+@academic_app.command("search")
+def academic_search(
+    query: str = typer.Option(
+        ..., "--query", help="Case-insensitive text to find (local, 1-100 printable characters)."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Course id, code, or name (repeatable)."),
+    ] = None,
+    max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
+    all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    source: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--source",
+            help="assignments, grades, announcements or content (repeatable). "
+            "Default: assignments, grades and announcements; content is opt-in "
+            "(one extra table-of-contents read per selected course).",
+        ),
+    ] = None,
+    limit: int = typer.Option(
+        SEARCH_DEFAULT_LIMIT, "--limit", help=f"Maximum matches shown (1-{SEARCH_MAX_LIMIT})."
+    ),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Find a title across assignments, grades, announcements and (opt-in) course content.
+
+    Local matching over records the existing readers return; no detail pages, feedback,
+    attachments or URLs are fetched. No match does not prove an item does not exist.
+    """
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(x not in SEARCH_SOURCES for x in chosen):
+        _usage_error(
+            "--source must be assignments, grades, announcements or content (each at most once)"
+        )
+    if not 1 <= limit <= SEARCH_MAX_LIMIT:
+        _usage_error(f"--limit must be between 1 and {SEARCH_MAX_LIMIT}")
+    try:
+        folded = validate_search_text(query)
+    except ValueError:
+        _usage_error("--query must be 1-100 printable characters")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    if not 1 <= max_courses <= 20:
+        _usage_error("--max-courses must be between 1 and 20")
+    if len(course or []) > 20:
+        _usage_error("at most 20 --course values are allowed")
+    try:
+        queries = tuple(validate_course_query(q) for q in (course or []))
+    except CourseResolutionError:
+        _usage_error("--course value is invalid")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    sources = tuple(x for x in SEARCH_SOURCES if x in chosen) or DEFAULT_SEARCH_SOURCES
+    config = _load_cli_config()
+    try:
+        headers = _build_auth_service(config).header_provider()
+        outcome = run_search(
+            snapshots=_build_snapshot_service(config, headers),
+            content=_build_content_service(config, headers) if "content" in sources else None,
+            query=folded,
+            sources=sources,
+            default_sources=not chosen,
+            active_only=not all_courses,
+            max_courses=max_courses,
+            course_queries=queries,
+        )
+    except CourseResolutionError as exc:
+        _fail(json_output=json_output, message=course_error_message(exc, _terminal_text))
+    except D2LError as exc:
+        _fail(json_output=json_output, message=str(exc))
+    except CourseLimitExceededError as exc:
+        _fail(json_output=json_output, message=course_limit_message(exc.selected, exc.limit))
+    except ValueError:
+        _fail(json_output=json_output, message="course selection or normalized data is invalid")
+
+    if destination is not None and search_is_total_failure(outcome):
+        _fail(json_output=json_output, message="no report written: every requested read failed")
+    payload = search_json(outcome, limit=limit)
+    if json_output:
+        _emit_report(json.dumps(payload) + "\n", destination=destination)
+    else:
+        _emit_report(
+            render_search(payload, markdown=output_format == "markdown"), destination=destination
+        )
+    if search_is_partial(outcome):
+        typer.echo("warning: some reads failed; inspect per-course source status", err=True)
+    if search_is_total_failure(outcome):
+        raise typer.Exit(code=1)
 
 
 def main() -> None:

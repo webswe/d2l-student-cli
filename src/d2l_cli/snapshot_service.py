@@ -93,6 +93,38 @@ class SnapshotService:
         self._grades = grade_reader
         self._announcements = announcement_reader
 
+    def select_courses(
+        self,
+        *,
+        active_only: bool = True,
+        max_courses: int = 10,
+        course_queries: tuple[str, ...] = (),
+    ) -> list[Course]:
+        """One course-list service invocation, then deterministic bounded selection.
+
+        Shared by ``get_snapshot`` and by callers that need the same course selection
+        without reading any snapshot source (for example a content-only search).
+        """
+        if not 1 <= max_courses <= MAX_COURSES:
+            raise ValueError("max_courses must be between 1 and 20")
+        listed = self._courses.list_courses()
+        if course_queries:
+            resolved: dict[str, Course] = {}
+            for query in course_queries:
+                found = resolve_course(query, listed)
+                resolved[found.id] = found
+            selected = list(resolved.values())
+        else:
+            selected = [c for c in listed if c.can_access and (c.is_active or not active_only)]
+        if len(selected) > max_courses:
+            raise CourseLimitExceededError(len(selected), max_courses)
+        ids = [c.id for c in selected]
+        if any(not _valid_id(cid) for cid in ids) or len(set(ids)) != len(ids):
+            raise ProviderEndpointChangedError(
+                "snapshot received invalid or duplicate course identity"
+            )
+        return sorted(selected, key=lambda c: (c.id, c.code, c.name))
+
     def get_snapshot(
         self,
         *,
@@ -120,26 +152,13 @@ class SnapshotService:
         ):
             raise ValueError("unsupported or repeated snapshot source")
         requested = tuple(s for s in SOURCES if s in sources)
-        listed = self._courses.list_courses()
-        if course_queries:
-            resolved: dict[str, Course] = {}
-            for query in course_queries:
-                found = resolve_course(query, listed)
-                resolved[found.id] = found
-            selected = list(resolved.values())
-        else:
-            selected = [c for c in listed if c.can_access and (c.is_active or not active_only)]
-        if len(selected) > max_courses:
-            raise CourseLimitExceededError(len(selected), max_courses)
-        ids = [c.id for c in selected]
-        if any(not _valid_id(cid) for cid in ids) or len(set(ids)) != len(ids):
-            raise ProviderEndpointChangedError(
-                "snapshot received invalid or duplicate course identity"
-            )
+        selected = self.select_courses(
+            active_only=active_only, max_courses=max_courses, course_queries=course_queries
+        )
 
         output: list[SnapshotCourse] = []
         calls = 1  # One course-list service invocation; not an HTTP request count.
-        for course in sorted(selected, key=lambda c: (c.id, c.code, c.name)):
+        for course in selected:
             statuses = {s: SourceResult("not_requested") for s in SOURCES}
             assignments: tuple[Assignment, ...] = ()
             grades: tuple[GradeItem, ...] = ()

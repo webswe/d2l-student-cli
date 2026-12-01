@@ -5,6 +5,15 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l academic search --query TEXT` (new, read-only): finds a title across assignments, grade items and
+  announcements (default) and, opt-in with `--source content`, course content, so a student does not have to
+  know which source holds an item. Local, case-insensitive, Unicode-folded matching over records the
+  existing readers already return; no detail page, feedback, attachment or URL is fetched, and announcement
+  bodies are matched but never printed. Options: `--course`, `--max-courses`, `--all-courses`, `--source`
+  (repeatable), `--limit` (1-200), `--format text|markdown`, `--json` (new `academic_search` v1 envelope) and
+  `--output`. Failed sources are reported as failed (not empty), a no-match result is never presented as
+  proof of absence, grade hits carry a positional reference (not an identity), and `service_calls` counts
+  service invocations, not HTTP requests. Each requested source is read once per selected course.
 - `d2l snapshot compare OLD.json NEW.json --summary` (new, optional, text only): prints a concise digest of
   the existing comparison (differences by status and source, affected courses, sources that could not be
   compared, and whether the result contains uncertainty) instead of every change. It stays offline (the two
