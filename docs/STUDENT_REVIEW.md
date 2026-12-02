@@ -1,5 +1,8 @@
 # Offline student academic review
 
+For a shorter cross-course synthesis, see [STUDENT_PACKET.md](STUDENT_PACKET.md).
+For source readiness and command templates, see [STUDENT_WORKFLOWS.md](STUDENT_WORKFLOWS.md).
+
 `d2l student review CURRENT.json` turns one saved `d2l snapshot --json` export into a
 bounded, readable academic report. `--previous PREVIOUS.json` adds observed changes between
 two saved exports. It reads only the files named on the command line. It does not load

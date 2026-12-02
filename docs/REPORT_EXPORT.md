@@ -1,5 +1,8 @@
 # Explicit local report export (`--output`)
 
+Offline `student packet` and `student workflow` use the same exclusive exporter
+for text, Markdown and JSON. See [STUDENT_PACKET.md](STUDENT_PACKET.md).
+
 `snapshot`, `grades overview`, `assignments dashboard`, `assignments plan`, `announcements overview`,
 `student overview` and `student briefing` accept `--output PATH`. It replaces printing the report to
 stdout with creating one **new** local file. Nothing is written unless you pass
