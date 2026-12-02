@@ -1,10 +1,12 @@
 # Machine-readable interface
 
-The additive `snapshot` v1 envelope is specified in [SNAPSHOT.md](SNAPSHOT.md). The four cross-course
+The additive `snapshot` v1 envelope is specified in [SNAPSHOT.md](SNAPSHOT.md). The cross-course
 view envelopes (`grades_overview`, `assignments_dashboard`, `assignments_plan`, `announcements_overview`,
-`student_overview`, each `schema_version` 1) are specified in [ACADEMIC_VIEWS.md](ACADEMIC_VIEWS.md).
+`student_overview`, `student_briefing`, each `schema_version` 1) are specified in [ACADEMIC_VIEWS.md](ACADEMIC_VIEWS.md).
 Existing commands and envelopes retain their contracts.
 The additive `academic search --json` envelope (`academic_search`, `schema_version` 1) is specified in
+[ACADEMIC_VIEWS.md](ACADEMIC_VIEWS.md).
+The additive `student briefing --json` envelope (`student_briefing`, `schema_version` 1) is specified in
 [ACADEMIC_VIEWS.md](ACADEMIC_VIEWS.md).
 The additive, offline `snapshot inspect --json` envelope (`snapshot_inspection`, `schema_version` 1) is specified in
 [SNAPSHOT_INSPECT.md](SNAPSHOT_INSPECT.md).
@@ -39,6 +41,7 @@ d2l grades overview --json [--course Q]... [--max-courses N] [--all-courses]
 d2l assignments dashboard --json [--sort provider|due] [--due-date any|recognized|unrecognized] [...]
 d2l announcements overview --json [--items-per-course N] [...]
 d2l student overview --json [...]
+d2l student briefing --json [--course Q]... [--source assignments|grades|announcements]... [--items-per-course N] [--show-grades]
 d2l syllabus find --course <id> --json
 d2l syllabus fetch --course <id> --topic <topicId> --json
 ```

@@ -179,6 +179,7 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l overview --details` | Shows all retrieved assignments, exact displayed grade-item details, and complete sanitized announcement bodies. |
 | `uv run d2l overview --json` | Emits the full grouped academic overview as JSON. |
 | `uv run d2l snapshot --json` | Emits a bounded, versioned academic snapshot with per-source statuses. |
+| `uv run d2l student briefing [--course BIO200] [--source assignments] [--items-per-course 5] [--show-grades]` | Read a bounded selection of assignment, grade-item and announcement records across courses. Grade values are opt-in; use `--format markdown`, `--json` or `--output` to save a report. See docs/ACADEMIC_VIEWS.md. |
 | `uv run d2l snapshot --format markdown` | Renders that same bounded snapshot as a safe Markdown report. |
 | `uv run d2l snapshot --json --output snap.json` | Writes the snapshot to a **new** local file (never overwrites). See docs/REPORT_EXPORT.md. |
 | `uv run d2l snapshot history-search a.json b.json [c.json ...] --query TEXT [--course <id>] [--source <s>] [--json]` | Search assignments, grade items and announcements across 2-20 saved snapshots; records keep their provider identity across renames. Offline; origin not verified. See docs/SNAPSHOT_HISTORY_SEARCH.md. |
