@@ -1,6 +1,6 @@
 # Cross-course academic views
 
-Four read-only commands present data the existing services already return, across
+Read-only commands present data the existing services already return, across
 several courses at once. They add **no provider route**, no file retrieval, no
 cache, no background work, and no write. Each is one `SnapshotService`
 invocation: one course-list read, then one existing read per selected course and
@@ -14,6 +14,7 @@ example values are fictional.
 | `d2l assignments plan` | assignments | Implemented, offline-tested; same single read per course as the dashboard |
 | `d2l announcements overview` | announcements | Implemented, offline-tested; provider behavior as for `announcements list` |
 | `d2l student overview` | assignments, grades, announcements | Implemented, offline-tested |
+| `d2l student briefing` | assignments, grades, announcements | Implemented, offline-tested; selected records from the same snapshot |
 
 None of these has been run against a live provider. Offline tests do not raise
 the evidence class of the underlying readers.
@@ -97,7 +98,7 @@ printing; see [REPORT_EXPORT.md](REPORT_EXPORT.md).
 | Field | Meaning |
 | --- | --- |
 | `schema_version` | `1`. Reject unknown versions. |
-| `kind` | `grades_overview`, `assignments_dashboard`, `announcements_overview`, `student_overview` |
+| `kind` | `grades_overview`, `assignments_dashboard`, `announcements_overview`, `student_overview`, `student_briefing` (and `assignments_plan` as described below) |
 | `generated_at` | UTC time the in-memory result was assembled (not a provider time) |
 | `partial` | at least one selected course read of a relevant source failed |
 | `provider_totals_verified` | always `false` |
@@ -143,6 +144,51 @@ after `--due-date`.
 * No overdue, due-today, or completed classification is made.
 * `--sort due` orders recognized dates ascending; ties and unrecognized dates
   keep course/provider order, with unrecognized dates last.
+
+## `student briefing`
+
+`d2l student briefing` reads the same `SnapshotService` sources as `student overview` with the same
+course selection and source selection. It adds no provider call: one course-list read and one existing
+read per selected course and requested source. Unlike the count-only `student overview`, it shows a
+bounded selection of **individual** records. Unlike `assignments plan`, it includes grade-item labels
+and announcement titles; unlike `academic search`, it needs no query and does not search bodies.
+
+```text
+d2l student briefing --course BIO200 --source assignments --source grades
+d2l student briefing --items-per-course 8 --show-grades --format markdown --output briefing.md
+```
+
+`--items-per-course N` defaults to 5 and accepts 1-100. It applies independently to each requested
+source and course. Assignments with recognized displayed dates are selected in wall-clock order,
+followed by records without a recognized date; equal dates keep provider order. Grades and
+announcements retain provider order. Duplicate names and labels remain separate records.
+`--show-grades` explicitly includes displayed grade and points strings; otherwise only grade labels
+are shown. There is no grade calculation. Announcement bodies, detail links and read state are never
+included. Text and Markdown use the existing sanitizer and Markdown/HTML escaping.
+
+The v1 `student_briefing` JSON envelope has `generated_at`, `requested_sources`, `course_count`,
+`items_per_course`, `grade_values_requested`, `partial`, `incomplete_evidence`,
+`provider_totals_verified: false`, and explicit `date_note`, `grade_note`, and `announcement_note`.
+Each `courses[]` entry has sanitized `course` (`id`, `code`, `name`) and all three `sources` keys.
+Each source has `status` (`success`, `failed`, `not_requested`), `completeness`, `error_code`,
+`observed_count`, `returned_count`, `omitted_by_limit`, and `records[]`. Failed and unrequested
+sources have a null observed count and no records; a successful empty read has observed count zero.
+The assignments source also has `recognized_due_date_count` and `unrecognized_due_date_count`
+over all observed assignments (null on failed or unrequested reads), so dates outside the display
+limit remain visible as an observed count.
+Records carry saved provider position (`index`); assignments additionally have `id`, `name`,
+`due_date`, `due_date_recognized`, `submission_status`; grades have `label`, `displayed_grade`,
+`displayed_points`; announcements have `id`, `title`. Grade value fields are null unless requested.
+`incomplete_evidence` is true if any requested read failed or any successful source has unknown
+completeness. All counts are observed, not provider totals. Existing envelopes are unchanged.
+
+Due dates are provider-displayed timezone-naive wall-clock values, never compared with the system
+clock; null means no date was recognized, not that no deadline exists. The command makes no due
+today, overdue, late or completion claims. Grade rows have no verified stable identity, and no
+average, GPA or final grade is calculated. Announcement order is listing order, with no verified
+read or publication recency state. Source errors are stable classes without provider messages.
+Partial reads preserve successful results with exit 0 and a warning; all requested reads failing
+exit 1. `--output` uses the shared exclusive exporter and does not create a report on total failure.
 
 ## `student overview` focused reports
 

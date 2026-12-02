@@ -219,6 +219,16 @@ from d2l_cli.snapshot_timeline import (
     render_timeline,
     timeline_json,
 )
+from d2l_cli.student_briefing import (
+    DEFAULT_ITEMS_PER_COURSE as BRIEFING_DEFAULT_ITEMS,
+)
+from d2l_cli.student_briefing import (
+    MAX_ITEMS_PER_COURSE as BRIEFING_MAX_ITEMS,
+)
+from d2l_cli.student_briefing import (
+    briefing_json,
+    render_briefing,
+)
 from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 from d2l_cli.text_search import validate_search_text
@@ -2642,6 +2652,10 @@ def _run_academic_view(
         _fail(json_output=json_output, message="no report written: every requested read failed")
     if json_output:
         _emit_report(json.dumps(payload) + "\n", destination=destination)
+    elif payload["kind"] == "student_briefing":
+        _emit_report(
+            render_briefing(payload, markdown=output_format == "markdown"), destination=destination
+        )
     elif output_format == "markdown":
         _emit_report(render_view_markdown(payload), destination=destination)
     else:
@@ -2886,6 +2900,51 @@ def student_overview(
         max_courses=max_courses,
         all_courses=all_courses,
         build=student_overview_json,
+        output=output,
+    )
+
+
+@student_app.command("briefing")
+def student_briefing(
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned JSON envelope."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    course: Annotated[
+        list[str] | None,
+        typer.Option("--course", help="Course id, code, or name (repeatable)."),
+    ] = None,
+    max_courses: int = typer.Option(10, "--max-courses", help="Maximum selected courses (1-20)."),
+    all_courses: bool = typer.Option(False, "--all-courses", help="Include inactive courses."),
+    source: Annotated[
+        list[str] | None,
+        typer.Option("--source", help="assignments, grades or announcements (repeatable)."),
+    ] = None,
+    items_per_course: int = typer.Option(
+        BRIEFING_DEFAULT_ITEMS,
+        "--items-per-course",
+        help=f"Records shown per requested source and course (1-{BRIEFING_MAX_ITEMS}).",
+    ),
+    show_grades: bool = typer.Option(
+        False, "--show-grades", help="Include observed displayed grade and points strings."
+    ),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Selected academic records across courses, without inferred deadlines or grades."""
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(s not in STUDENT_SOURCES for s in chosen):
+        _usage_error("--source must be assignments, grades or announcements (each at most once)")
+    if not 1 <= items_per_course <= BRIEFING_MAX_ITEMS:
+        _usage_error(f"--items-per-course must be between 1 and {BRIEFING_MAX_ITEMS}")
+    sources = tuple(s for s in STUDENT_SOURCES if s in chosen) or STUDENT_SOURCES
+    _run_academic_view(
+        sources=sources,
+        json_output=json_output,
+        output_format=output_format,
+        course=course or [],
+        max_courses=max_courses,
+        all_courses=all_courses,
+        build=lambda snap: briefing_json(
+            snap, items_per_course=items_per_course, show_grades=show_grades
+        ),
         output=output,
     )
 

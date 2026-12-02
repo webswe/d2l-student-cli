@@ -1,7 +1,7 @@
 # Explicit local report export (`--output`)
 
-`snapshot`, `grades overview`, `assignments dashboard`, `assignments plan`, `announcements overview`
-and `student overview` accept `--output PATH`. It replaces printing the report to
+`snapshot`, `grades overview`, `assignments dashboard`, `assignments plan`, `announcements overview`,
+`student overview` and `student briefing` accept `--output PATH`. It replaces printing the report to
 stdout with creating one **new** local file. Nothing is written unless you pass
 it; there is no default path, configuration key or environment variable.
 
