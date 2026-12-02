@@ -34,6 +34,12 @@ Errors print a fixed code (`destination_exists`, `parent_is_link`,
 
 ## Privacy
 
+`student review` uses this same exclusive exporter for text, Markdown and JSON.
+It reads only the explicitly named snapshot input files; `--output` is the only
+way it writes an academic report. A saved review can contain private displayed
+grade strings when `--show-grades` was requested. See
+[STUDENT_REVIEW.md](STUDENT_REVIEW.md).
+
 The file contains academic records. On POSIX it is created `0600`. On Windows
 its permissions are **inherited from the folder**; the tool does not change
 them, so choose a folder only you can read, and do not place exports in a

@@ -334,6 +334,14 @@ provider totals**. It reuses the snapshot read set, so no duplicate calls occur
 
 ## Human output safety
 
+`student review` is the offline companion to the live views. It presents selected
+individual records from an explicitly named saved snapshot, and optionally observed
+changes from an earlier one. It reuses the bounded snapshot loader and comparison
+engine, and has no provider request set. Unlike `student overview`, it is not
+count-only; unlike `assignments plan`, it includes grade labels and announcement
+titles; unlike `academic search`, it requires no query. Its contract and evidence
+limits are in [STUDENT_REVIEW.md](STUDENT_REVIEW.md).
+
 Text and Markdown output treat provider text as untrusted: ANSI/OSC/control
 characters are stripped, text is flattened to one line, bounded, URL-like tokens
 are replaced with `[URL omitted]`, and Markdown output additionally escapes

@@ -20,7 +20,7 @@ Evidence rules (see docs/SNAPSHOT_HISTORY.md):
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -140,37 +140,31 @@ def order_snapshots(paths: list[Path]) -> list[tuple[int, Path, datetime, str]]:
     return sorted(seen, key=lambda s: s[2])
 
 
-def _change_entries(result: dict[str, Any]) -> list[dict[str, Any]]:
-    """Flat, value-free list of events: field *names* only, never grade or body values."""
-    events: list[dict[str, Any]] = []
+def comparison_events(result: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Iterate value-free events: field *names* only, never grade or body values."""
     for course in result["courses"]:
         ref = {"id": course["course"]["id"], "code": _safe(course["course"]["code"])}
         if course["presence"] != "both":
-            events.append(
-                {
-                    "course": ref,
-                    "source": None,
-                    "status": course["status"],
-                    "presence": course["presence"],
-                    "key": None,
-                    "label": None,
-                    "fields": [],
-                }
-            )
+            yield {
+                "course": ref,
+                "source": None,
+                "status": course["status"],
+                "presence": course["presence"],
+                "key": None,
+                "label": None,
+                "fields": [],
+            }
             continue
         for change in course["changes"]:
-            events.append(
-                {
-                    "course": ref,
-                    "source": change["source"],
-                    "status": change["status"],
-                    "presence": "both",
-                    "key": change["key"],
-                    "label": _safe(change["label"]),
-                    "fields": [f["field"] for f in change.get("fields", [])],
-                }
-            )
-    return events
+            yield {
+                "course": ref,
+                "source": change["source"],
+                "status": change["status"],
+                "presence": "both",
+                "key": change["key"],
+                "label": _safe(change["label"]),
+                "fields": [f["field"] for f in change.get("fields", [])],
+            }
 
 
 def _filter_result(
@@ -201,7 +195,7 @@ def _transition(
 ) -> dict[str, Any]:
     result = _filter_result(compare_snapshots(older, newer), courses, sources)
     digest = summarize_comparison(result)
-    events = _change_entries(result)
+    events = list(comparison_events(result))
     affected = [_safe(label) or "" for label in digest["courses_affected"]]
     incomparable = [
         {**entry, "course": _safe(entry["course"]) or ""}

@@ -137,6 +137,12 @@ in the sources that could be compared; it is not a verified provider history.
 
 ## Limits of this tool
 
+`d2l student review CURRENT.json --previous PREVIOUS.json` uses this comparison
+engine and summary to produce a bounded academic review. Its change list reports
+field names without old/new values, even with `--show-grades`. It requires
+strictly chronological, timezone-aware capture timestamps and always states
+that same-origin continuity is unverified. See [STUDENT_REVIEW.md](STUDENT_REVIEW.md).
+
 For more than two saved snapshots, `d2l snapshot history` runs this comparison over each consecutive pair
 (see [SNAPSHOT_HISTORY.md](SNAPSHOT_HISTORY.md)); it reuses these statuses and rules unchanged.
 

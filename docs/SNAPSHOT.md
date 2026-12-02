@@ -109,4 +109,10 @@ command. Subprocess callers must check exit status and schema version, parse
 the envelope even when the status is 1 and stdout is nonempty, and distinguish
 partial evidence from a complete set of returned reads.
 
-See also: [SNAPSHOT_HISTORY.md](SNAPSHOT_HISTORY.md) for a chronological summary across several saved snapshots (`snapshot history`), [SNAPSHOT_INSPECT.md](SNAPSHOT_INSPECT.md) for offline exploration of one saved snapshot (`snapshot inspect`) and [SNAPSHOT_COMPARE.md](SNAPSHOT_COMPARE.md) for comparing two.
+See also: [STUDENT_REVIEW.md](STUDENT_REVIEW.md) for a bounded student-facing
+review of one saved snapshot with optional observed changes;
+[SNAPSHOT_HISTORY.md](SNAPSHOT_HISTORY.md) for a chronological summary across
+several saved snapshots (`snapshot history`),
+[SNAPSHOT_INSPECT.md](SNAPSHOT_INSPECT.md) for offline exploration of one saved
+snapshot (`snapshot inspect`) and [SNAPSHOT_COMPARE.md](SNAPSHOT_COMPARE.md)
+for comparing two.
