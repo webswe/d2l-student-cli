@@ -5,6 +5,11 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Added offline `student packet` for concise cross-course academic sections and
+  optional value-free historical observations, and `student workflow` for saved
+  source readiness and safe command templates. Both support text, Markdown,
+  versioned JSON and exclusive export without provider or credential access.
+
 - `d2l student review CURRENT.json [--previous PREVIOUS.json]` creates a bounded
   offline academic review from saved snapshots. It shows selected assignments,
   grade-item labels and announcement titles with per-source coverage, observed

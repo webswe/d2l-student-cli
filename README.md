@@ -22,6 +22,20 @@ Saved academic snapshots can also be reviewed entirely offline:
 announcement titles and source coverage; add `--previous earlier.json` for
 privacy-conscious observed changes. See [Offline student review](docs/STUDENT_REVIEW.md).
 
+For a shorter cross-course report, use `d2l student packet current.json`;
+`d2l student workflow current.json` checks saved-source readiness and suggests
+offline command templates. Both read only named files. See
+[Academic packet](docs/STUDENT_PACKET.md) and
+[Saved workflows](docs/STUDENT_WORKFLOWS.md).
+
+A typical sequence is manual `d2l auth login`, a read-only `d2l courses list`,
+then an explicit `d2l snapshot --json --output current.json` save. Those three
+commands access Brightspace or credentials. `d2l snapshot inspect current.json`,
+`d2l student workflow current.json`, `d2l student packet current.json`, and
+`d2l student review current.json` use only the named local file. Add
+`--previous earlier.json` to the packet or review for observed changes; use
+`--output packet.md` with `--format markdown` only when you want a new report file.
+
 For a student who wants to read their **own** courses, assignments, visible grades,
 announcements and syllabus files from a terminal, or to feed them (as JSON) to their own local
 tools. It cannot change anything in Brightspace.

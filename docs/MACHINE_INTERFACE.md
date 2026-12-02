@@ -1,5 +1,9 @@
 # Machine-readable interface
 
+The additive offline `student_academic_packet` and `student_workflow_plan`
+schema v1 envelopes are specified in [STUDENT_PACKET.md](STUDENT_PACKET.md)
+and [STUDENT_WORKFLOWS.md](STUDENT_WORKFLOWS.md). Existing JSON contracts are unchanged.
+
 The additive `snapshot` v1 envelope is specified in [SNAPSHOT.md](SNAPSHOT.md). The cross-course
 view envelopes (`grades_overview`, `assignments_dashboard`, `assignments_plan`, `announcements_overview`,
 `student_overview`, `student_briefing`, each `schema_version` 1) are specified in [ACADEMIC_VIEWS.md](ACADEMIC_VIEWS.md).

@@ -240,6 +240,7 @@ from d2l_cli.student_review import (
     render_review,
     review_json,
 )
+from d2l_cli.student_workflows import packet_json, render_packet, render_workflow, workflow_json
 from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 from d2l_cli.text_search import validate_search_text
@@ -252,8 +253,12 @@ from d2l_cli.validation_inventory import (
 _ROOT_EPILOG = (
     "Getting started: d2l setup | d2l diagnostics | d2l auth login | d2l courses list\n\n"
     "Works offline (no login, no network): d2l setup | d2l diagnostics | d2l validate | "
-    "d2l snapshot compare | d2l agent skill generate. Everything else reads your Brightspace "
-    "account and needs a login. Commands that take --course <id> want the numeric id: "
+    "d2l snapshot compare (also inspect, history, timeline, history-search) | "
+    "d2l student review | d2l student packet | d2l student workflow | "
+    "d2l agent skill generate. "
+    "A live academic read uses your Brightspace account and needs a login. "
+    "Commands with --course <id> need "
+    "the numeric id: "
     "d2l courses resolve <course name or code>.\n\n"
     "Examples: d2l overview | d2l snapshot --format markdown | "
     "d2l assignments list --course <id> --json\n\n"
@@ -273,6 +278,7 @@ app = typer.Typer(
     epilog=_ROOT_EPILOG,
     no_args_is_help=True,
 )
+
 
 def _version_callback(value: bool) -> None:
     if value:
@@ -324,7 +330,9 @@ validate_app = typer.Typer(
     help="Offline provider-validation planning (no login, no network, no live validation)."
 )
 app.add_typer(validate_app, name="validate")
-student_app = typer.Typer(help="Student-oriented summaries composed from existing reads.")
+student_app = typer.Typer(
+    help="Student summaries, saved-snapshot packets, and offline workflow planning."
+)
 academic_app = typer.Typer(help="Read-only discovery across existing academic sources.")
 app.add_typer(student_app, name="student")
 app.add_typer(academic_app, name="academic")
@@ -828,9 +836,7 @@ def courses_list(
 
 @assignments_app.command("list")
 def assignments_list(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
     ),
@@ -1540,9 +1546,7 @@ def academic_overview(
 
 @grades_app.command("list")
 def grades_list(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
     ),
@@ -1610,9 +1614,7 @@ def grades_list(
 
 @announcements_app.command("list")
 def announcements_list(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
     ),
@@ -1736,9 +1738,7 @@ def _syllabus_document_to_json(document: SyllabusDocument) -> dict[str, Any]:
 
 @syllabus_app.command("find")
 def syllabus_find(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
     ),
@@ -1836,9 +1836,7 @@ def _event_to_json(event: CalendarEvent) -> dict[str, Any]:
         "occurrences_expanded": event.occurrences_expanded,
         "event_type": event.event_type,
         "associated_entity": (
-            None
-            if entity is None
-            else {"type": entity.entity_type, "id": entity.entity_id}
+            None if entity is None else {"type": entity.entity_type, "id": entity.entity_id}
         ),
         "view_reference": event.view_reference,
     }
@@ -1948,9 +1946,7 @@ def _print_calendar(listing: CalendarListing) -> None:
 
 @calendar_app.command("list")
 def calendar_list(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     start: str | None = typer.Option(
         None, "--from", help="First day of the window, YYYY-MM-DD (UTC). Default: today."
     ),
@@ -2026,9 +2022,7 @@ def calendar_upcoming(
     try:
         courses = _build_course_service(config, headers).list_courses()
         selected = [
-            course
-            for course in courses
-            if course.can_access and (all_courses or course.is_active)
+            course for course in courses if course.can_access and (all_courses or course.is_active)
         ]
         listing = _build_calendar_service(config, headers).across(selected, window)
     except ValueError as exc:
@@ -2106,9 +2100,7 @@ def _warn_quiz_listing(listing: QuizListing) -> None:
 
 @quizzes_app.command("list")
 def quizzes_list(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
     ),
@@ -2157,9 +2149,7 @@ def quizzes_list(
 
 @quizzes_app.command("attempts")
 def quizzes_attempts(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     quiz_id: str = typer.Option(..., "--quiz", help="Quiz id from 'd2l quizzes list'."),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
@@ -2297,9 +2287,7 @@ def _discussion_call(json_output: bool, config: Config, call: Any) -> Any:
 
 @discussions_app.command("forums")
 def discussions_forums(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
     ),
@@ -2327,9 +2315,7 @@ def discussions_forums(
 
 @discussions_app.command("topics")
 def discussions_topics(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     forum_id: str = typer.Option(..., "--forum", help="Forum id from 'd2l discussions forums'."),
     json_output: bool = typer.Option(
         False, "--json", help="Emit machine-readable JSON only (to stdout)."
@@ -2359,9 +2345,7 @@ def discussions_topics(
 
 @discussions_app.command("posts")
 def discussions_posts(
-    course_id: str = typer.Option(
-        ..., "--course", help=_COURSE_ID_HELP
-    ),
+    course_id: str = typer.Option(..., "--course", help=_COURSE_ID_HELP),
     forum_id: str = typer.Option(..., "--forum", help="Forum id from 'd2l discussions forums'."),
     topic_id: str = typer.Option(..., "--topic", help="Topic id from 'd2l discussions topics'."),
     thread_id: str | None = typer.Option(
@@ -2608,7 +2592,6 @@ def content_search_command(
 # Each command below is a thin wrapper over one SnapshotService invocation (one
 # course-list read plus one existing read per selected course and source). They
 # add no provider route and keep their own versioned JSON envelope.
-
 
 
 def _usage_error(message: str) -> NoReturn:
@@ -3021,6 +3004,96 @@ def student_review(
         _emit_report(
             render_review(payload, markdown=output_format == "markdown"), destination=destination
         )
+
+
+@student_app.command("packet")
+def student_packet(
+    current: Annotated[Path, typer.Argument(help="Saved snapshot --json export (read offline).")],
+    previous: Annotated[
+        Path | None, typer.Option("--previous", help="Earlier saved snapshot.")
+    ] = None,
+    course: Annotated[
+        list[str] | None, typer.Option("--course", help="Exact numeric course id (repeatable).")
+    ] = None,
+    source: Annotated[
+        list[str] | None,
+        typer.Option("--source", help="assignments, grades or announcements (repeatable)."),
+    ] = None,
+    items_per_course: int = typer.Option(
+        5, "--items-per-course", help="Records per source and course (1-100)."
+    ),
+    show_grades: bool = typer.Option(
+        False, "--show-grades", help="Show saved grade and points strings."
+    ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit student_academic_packet schema v1."
+    ),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Build a concise academic packet from explicitly named saved snapshots, offline."""
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(s not in SOURCES for s in chosen):
+        _usage_error("--source must be assignments, grades or announcements (each at most once)")
+    ids = tuple(course or ())
+    if len(ids) > 20 or len(set(ids)) != len(ids) or any(not is_numeric_id(c) for c in ids):
+        _usage_error("--course must be a numeric id (each at most once, at most 20)")
+    if not 1 <= items_per_course <= REVIEW_MAX_ITEMS:
+        _usage_error(f"--items-per-course must be between 1 and {REVIEW_MAX_ITEMS}")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        current_doc = load_snapshot_document(current)
+        previous_doc = load_snapshot_document(previous) if previous is not None else None
+        payload = packet_json(
+            current_doc,
+            previous=previous_doc,
+            course_ids=ids,
+            sources=tuple(s for s in SOURCES if s in chosen) or SOURCES,
+            items_per_course=items_per_course,
+            show_grades=show_grades,
+        )
+    except CompareInputError as exc:
+        _fail(json_output=json_output, message=f"cannot build packet: {exc.code}")
+    except ReviewInputError as exc:
+        _fail(json_output=json_output, message=f"cannot build packet: {exc}")
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_packet(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
+@student_app.command("workflow")
+def student_workflow(
+    current: Annotated[Path, typer.Argument(help="Saved snapshot --json export (read offline).")],
+    previous: Annotated[
+        Path | None, typer.Option("--previous", help="Earlier saved snapshot.")
+    ] = None,
+    json_output: bool = typer.Option(False, "--json", help="Emit student_workflow_plan schema v1."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Assess saved evidence and suggest offline command templates without executing them."""
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        current_doc = load_snapshot_document(current)
+        previous_doc = load_snapshot_document(previous) if previous is not None else None
+        payload = workflow_json(current_doc, previous=previous_doc)
+    except CompareInputError as exc:
+        _fail(json_output=json_output, message=f"cannot assess workflow: {exc.code}")
+    except ReviewInputError as exc:
+        _fail(json_output=json_output, message=f"cannot assess workflow: {exc}")
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_workflow(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
 
 
 @academic_app.command("search")

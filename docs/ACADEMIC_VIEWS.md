@@ -1,5 +1,10 @@
 # Cross-course academic views
 
+Saved-snapshot packet building and workflow readiness are entirely offline;
+see [STUDENT_PACKET.md](STUDENT_PACKET.md) and
+[STUDENT_WORKFLOWS.md](STUDENT_WORKFLOWS.md). The live views below still use
+the existing read-only provider services.
+
 Read-only commands present data the existing services already return, across
 several courses at once. They add **no provider route**, no file retrieval, no
 cache, no background work, and no write. Each is one `SnapshotService`
