@@ -5,6 +5,11 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Added offline personal study boards with imported assignment references,
+  manually authored actions, states, priorities, notes and target dates;
+  immutable no-overwrite revisions; bounded text, Markdown and JSON reports;
+  and read-only comparison against newer saved snapshot evidence.
+
 - Added offline `student packet` for concise cross-course academic sections and
   optional value-free historical observations, and `student workflow` for saved
   source readiness and safe command templates. Both support text, Markdown,

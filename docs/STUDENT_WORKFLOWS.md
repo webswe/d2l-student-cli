@@ -1,5 +1,8 @@
 # Saved academic workflow guidance
 
+To turn a saved snapshot into an explicitly authored local study plan, use
+[`d2l study`](STUDY_BOARD.md). The workflow command only assesses source readiness.
+
 `d2l student workflow CURRENT.json` assesses the saved data in an explicitly
 named snapshot without calling Brightspace or loading credentials. Optional
 `--previous PREVIOUS.json` validates a strictly earlier capture and enables

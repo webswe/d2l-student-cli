@@ -1,5 +1,9 @@
 # Machine-readable interface
 
+The additive `student_study_board`, `student_study_board_report`, and
+`student_study_reconciliation` schema v1 contracts are specified in
+[STUDY_BOARD.md](STUDY_BOARD.md). Existing JSON envelopes are unchanged.
+
 The additive offline `student_academic_packet` and `student_workflow_plan`
 schema v1 envelopes are specified in [STUDENT_PACKET.md](STUDENT_PACKET.md)
 and [STUDENT_WORKFLOWS.md](STUDENT_WORKFLOWS.md). Existing JSON contracts are unchanged.

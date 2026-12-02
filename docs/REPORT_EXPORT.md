@@ -1,5 +1,10 @@
 # Explicit local report export (`--output`)
 
+`d2l study create`, `add`, and `update` use explicit new `.json` destinations
+for immutable personal board revisions. `study show` and `study reconcile`
+can export bounded human or JSON reports. See [STUDY_BOARD.md](STUDY_BOARD.md).
+The exclusive exporter is not changed to permit in-place overwrites.
+
 Offline `student packet` and `student workflow` use the same exclusive exporter
 for text, Markdown and JSON. See [STUDENT_PACKET.md](STUDENT_PACKET.md).
 

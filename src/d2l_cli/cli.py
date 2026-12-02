@@ -241,6 +241,19 @@ from d2l_cli.student_review import (
     review_json,
 )
 from d2l_cli.student_workflows import packet_json, render_packet, render_workflow, workflow_json
+from d2l_cli.study_board import (
+    BoardError,
+    add_action,
+    board_report,
+    create_board,
+    encode_board,
+    load_board,
+    reconcile,
+    update_action,
+)
+from d2l_cli.study_board import (
+    render_report as render_study_report,
+)
 from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 from d2l_cli.text_search import validate_search_text
@@ -336,6 +349,8 @@ student_app = typer.Typer(
 academic_app = typer.Typer(help="Read-only discovery across existing academic sources.")
 app.add_typer(student_app, name="student")
 app.add_typer(academic_app, name="academic")
+study_app = typer.Typer(help="Offline personal study boards and manual planning actions.")
+app.add_typer(study_app, name="study")
 
 snapshot_app = typer.Typer(
     help="Bounded academic snapshot (default), or offline comparison of two exports.",
@@ -3092,6 +3107,217 @@ def student_workflow(
         json.dumps(payload) + "\n"
         if json_output
         else render_workflow(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
+def _study_destination(output: Path, input_path: Path | None = None) -> Path:
+    if input_path is not None:
+        try:
+            if output.resolve() == input_path.resolve() or (
+                output.exists() and input_path.exists() and output.samefile(input_path)
+            ):
+                _usage_error("--output must be a new file, distinct from the input")
+        except (OSError, RuntimeError):
+            _usage_error("--output path cannot be resolved")
+    destination = _preflight_output(output, "json")
+    assert destination is not None
+    return destination
+
+
+def _write_board(board: dict[str, Any], destination: Path) -> None:
+    try:
+        data = encode_board(board)
+        publish_report(destination, data)
+    except (BoardError, ExportError) as exc:
+        _fail(json_output=False, message=f"study board was not written ({exc.code})")
+    typer.echo(
+        f"Created board {board['board_id']} revision {board['revision']} "
+        f"with {len(board['actions'])} actions",
+        err=True,
+    )
+    typer.echo("Personal planning state only; provider submission status is unchanged.", err=True)
+    if any(read["status"] != "success" for read in board["source"]["assignment_reads"]):
+        typer.echo("warning: some assignment reads failed or were not requested.", err=True)
+
+
+@study_app.command("create")
+def study_create(
+    snapshot: Annotated[Path, typer.Argument(help="Explicit saved snapshot JSON file.")],
+    output: Annotated[
+        Path, typer.Option("--output", help="New board JSON file; never overwritten.")
+    ],
+    no_import_assignments: bool = typer.Option(
+        False, "--no-import-assignments", help="Start with no assignment actions."
+    ),
+    assignment: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--assignment",
+            help="Import COURSE_ID:ASSIGNMENT_ID (repeatable). Default: all observed.",
+        ),
+    ] = None,
+) -> None:
+    """Create an offline personal board from one saved snapshot."""
+    if no_import_assignments and assignment:
+        _usage_error("--assignment cannot be combined with --no-import-assignments")
+    if assignment is not None and len(assignment) > 1000:
+        _usage_error("--assignment accepts at most 1000 references")
+    selected: list[tuple[str, str]] = []
+    for token in assignment or ():
+        parts = token.split(":")
+        if len(parts) != 2 or any(
+            not part or len(part) > 100 or not part.isascii() or not part.isdecimal()
+            for part in parts
+        ):
+            _usage_error("--assignment must be COURSE_ID:ASSIGNMENT_ID (numeric IDs)")
+        selected.append((parts[0], parts[1]))
+    if len(set(selected)) != len(selected):
+        _usage_error("--assignment references must be unique")
+    destination = _study_destination(output, snapshot)
+    try:
+        board = create_board(
+            load_snapshot_document(snapshot),
+            import_assignments=not no_import_assignments,
+            selected_assignments=tuple(selected) if assignment is not None else None,
+        )
+    except (CompareInputError, BoardError) as exc:
+        _fail(json_output=False, message=f"cannot create board ({exc.code})")
+    _write_board(board, destination)
+
+
+@study_app.command("add")
+def study_add(
+    board_path: Annotated[Path, typer.Argument(help="Existing board revision JSON file.")],
+    title: Annotated[str, typer.Argument(help="Short personal action title.")],
+    output: Annotated[Path, typer.Option("--output", help="New board revision JSON file.")],
+    priority: str = typer.Option(
+        "normal", "--priority", help="Manual priority: low, normal, high."
+    ),
+    note: Annotated[
+        str | None, typer.Option("--note", help="Short personal note (max 500 characters).")
+    ] = None,
+    target_date: Annotated[
+        str | None, typer.Option("--target-date", help="Personal target date, YYYY-MM-DD.")
+    ] = None,
+) -> None:
+    """Add a personal action in a new immutable board revision."""
+    destination = _study_destination(output, board_path)
+    try:
+        board, digest = load_board(board_path)
+        revised = add_action(
+            board, digest, title, priority=priority, note=note, target_date=target_date
+        )
+    except BoardError as exc:
+        _fail(json_output=False, message=f"cannot add action ({exc})")
+    _write_board(revised, destination)
+    typer.echo(f"New action ID: {revised['actions'][-1]['id']}", err=True)
+
+
+@study_app.command("update")
+def study_update(
+    board_path: Annotated[Path, typer.Argument(help="Existing board revision JSON file.")],
+    task: Annotated[str, typer.Option("--task", help="Exact action ID shown by study show.")],
+    output: Annotated[Path, typer.Option("--output", help="New board revision JSON file.")],
+    state: Annotated[
+        str | None, typer.Option("--state", help="todo, in_progress, done, deferred.")
+    ] = None,
+    priority: Annotated[str | None, typer.Option("--priority", help="low, normal, high.")] = None,
+    note: Annotated[
+        str | None, typer.Option("--note", help="Set or replace a short personal note.")
+    ] = None,
+    clear_note: bool = typer.Option(False, "--clear-note", help="Clear the personal note."),
+    target_date: Annotated[
+        str | None, typer.Option("--target-date", help="Personal target date, YYYY-MM-DD.")
+    ] = None,
+    clear_target_date: bool = typer.Option(
+        False, "--clear-target-date", help="Clear the personal target date."
+    ),
+) -> None:
+    """Change manual planning fields in a new immutable revision."""
+    destination = _study_destination(output, board_path)
+    try:
+        board, digest = load_board(board_path)
+        revised = update_action(
+            board,
+            digest,
+            task,
+            state=state,
+            priority=priority,
+            note=note,
+            clear_note=clear_note,
+            target_date=target_date,
+            clear_target_date=clear_target_date,
+        )
+    except BoardError as exc:
+        _fail(json_output=False, message=f"cannot update action ({exc})")
+    _write_board(revised, destination)
+
+
+@study_app.command("show")
+def study_show(
+    board_path: Annotated[Path, typer.Argument(help="Saved personal board revision JSON file.")],
+    state: Annotated[str | None, typer.Option("--state", help="Filter manual state.")] = None,
+    priority: Annotated[
+        str | None, typer.Option("--priority", help="Filter manual priority.")
+    ] = None,
+    course_id: Annotated[
+        str | None, typer.Option("--course-id", help="Filter exact course ID.")
+    ] = None,
+    kind: Annotated[str | None, typer.Option("--kind", help="assignment or personal.")] = None,
+    limit: int = typer.Option(50, "--limit", help="Maximum actions shown (1-200)."),
+    hide_notes: bool = typer.Option(False, "--hide-notes", help="Omit personal notes from report."),
+    json_output: bool = typer.Option(False, "--json", help="Versioned JSON board report."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Show a bounded personal study report, offline."""
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        board, _ = load_board(board_path)
+        payload = board_report(
+            board,
+            state=state,
+            priority=priority,
+            course_id=course_id,
+            kind=kind,
+            limit=limit,
+            include_notes=not hide_notes,
+        )
+    except BoardError as exc:
+        _fail(json_output=json_output, message=f"cannot show board ({exc})")
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_study_report(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
+@study_app.command("reconcile")
+def study_reconcile(
+    board_path: Annotated[Path, typer.Argument(help="Saved personal board revision JSON file.")],
+    snapshot: Annotated[Path, typer.Argument(help="Newer saved snapshot JSON file.")],
+    limit: int = typer.Option(100, "--limit", help="Maximum assignment references shown (1-200)."),
+    json_output: bool = typer.Option(False, "--json", help="Versioned JSON reconciliation report."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Compare saved assignment evidence without changing the board."""
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        board, _ = load_board(board_path)
+        payload = reconcile(board, load_snapshot_document(snapshot), limit=limit)
+    except (BoardError, CompareInputError) as exc:
+        _fail(json_output=json_output, message=f"cannot reconcile board ({exc.code})")
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_study_report(payload, markdown=output_format == "markdown"),
         destination=destination,
     )
 
