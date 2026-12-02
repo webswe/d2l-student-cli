@@ -1,5 +1,8 @@
 # Offline student academic review
 
+Personal actions and manually tracked progress are supported by
+[offline study boards](STUDY_BOARD.md). Review output remains observational.
+
 For a shorter cross-course synthesis, see [STUDENT_PACKET.md](STUDENT_PACKET.md).
 For source readiness and command templates, see [STUDENT_WORKFLOWS.md](STUDENT_WORKFLOWS.md).
 

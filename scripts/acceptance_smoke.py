@@ -124,7 +124,9 @@ def main(argv: list[str] | None = None) -> int:
         smoke = Smoke([str(executable), *options.executable_arg], work)
         old, new = work / "old.json", work / "new.json"
         old.write_text(json.dumps(_snapshot("2026-02-01T09:00:00")), encoding="utf-8")
-        new.write_text(json.dumps(_snapshot("2026-02-03T09:00:00")), encoding="utf-8")
+        newer_snapshot = _snapshot("2026-02-03T09:00:00")
+        newer_snapshot["generated_at"] = "2026-01-02T00:00:00+00:00"
+        new.write_text(json.dumps(newer_snapshot), encoding="utf-8")
         utf16 = work / "utf16.json"
         utf16.write_bytes(json.dumps(_snapshot("x")).encode("utf-16"))
         evidence = work / "evidence.json"
@@ -241,6 +243,61 @@ def main(argv: list[str] | None = None) -> int:
         )
         r = smoke.run("grades", "list")
         smoke.check("a missing --course is a usage error (exit 2)", r.returncode == 2)
+        with tempfile.TemporaryDirectory(prefix="study-", dir=work) as raw_study:
+            study = Path(raw_study)
+            board1, board2, board3 = (study / f"board-{n}.json" for n in (1, 2, 3))
+            r = smoke.run("study", "create", str(old), "--output", str(board1))
+            smoke.check("installed wheel creates an offline personal board", r.returncode == 0)
+            r = smoke.run(
+                "study",
+                "add",
+                str(board1),
+                "Review fictional notes",
+                "--note",
+                "My note",
+                "--output",
+                str(board2),
+            )
+            smoke.check(
+                "installed wheel adds a personal action in a new revision", r.returncode == 0
+            )
+            if board2.is_file():
+                actions = json.loads(board2.read_text(encoding="utf-8"))["actions"]
+                task_id = actions[-1]["id"]
+                r = smoke.run(
+                    "study",
+                    "update",
+                    str(board2),
+                    "--task",
+                    task_id,
+                    "--state",
+                    "done",
+                    "--output",
+                    str(board3),
+                )
+                smoke.check("installed wheel updates only manual planning state", r.returncode == 0)
+                r = smoke.run("study", "show", str(board3), "--hide-notes", "--json")
+                try:
+                    shown = json.loads(r.stdout)
+                except ValueError:
+                    shown = {}
+                smoke.check(
+                    "installed wheel emits a bounded note-free board report",
+                    r.returncode == 0
+                    and shown.get("kind") == "student_study_board_report"
+                    and "My note" not in r.stdout,
+                )
+                r = smoke.run("study", "reconcile", str(board3), str(new), "--json")
+                try:
+                    compared = json.loads(r.stdout)
+                except ValueError:
+                    compared = {}
+                smoke.check(
+                    "installed wheel compares evidence without changing manual state",
+                    r.returncode == 0
+                    and compared.get("kind") == "student_study_reconciliation"
+                    and compared.get("planning_state_changed") is False,
+                )
         after = sorted(p.name for p in work.iterdir())
         smoke.check("no command created or modified any file", after == before)
 

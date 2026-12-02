@@ -1,5 +1,9 @@
 # Offline academic packet
 
+For manually maintained study actions based on a saved snapshot, see
+[STUDY_BOARD.md](STUDY_BOARD.md). Packet output is observational evidence;
+the separate board stores personal planning state.
+
 `d2l student packet CURRENT.json` organizes one saved snapshot into a concise
 cross-course packet. It reads only explicitly named snapshot files. It never
 loads credentials, opens a browser, calls Brightspace, or changes the inputs.

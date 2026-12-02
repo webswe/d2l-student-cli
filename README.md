@@ -1,5 +1,10 @@
 # d2l-student-cli
 
+For a local plan separate from Brightspace records, see
+[offline personal study boards](docs/STUDY_BOARD.md): `d2l study create`, `add`,
+`update`, `show`, and read-only `reconcile`. Board files are written only to
+explicit new destinations and manual `done` never means submitted.
+
 A personal, GET-only command-line tool for **your own** Brightspace/D2L
 student account, currently built and tested against Kennesaw State
 University's Brightspace. Unofficial: not affiliated with or endorsed by D2L
