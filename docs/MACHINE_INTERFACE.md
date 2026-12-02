@@ -478,6 +478,36 @@ valid academic output size is not itself an API guarantee.
 
 ## Compatibility expectations
 
+### Offline student academic review
+
+`d2l student review CURRENT.json --json` emits a new envelope with
+`kind: "student_academic_review"`, `schema_version: 1`, and `offline: true`.
+It leaves every existing JSON contract unchanged. The envelope contains
+`snapshot` (capture time, saved/selected course counts, original requested
+sources and partial flag), `selection` (chosen course IDs and sources, item
+limit, order and grade-value opt-in), `totals` by selected source, `courses`
+with per-source status and bounded records, `incomplete_evidence`,
+`provider_totals_verified: false`, interpretation notes, and `comparison`.
+
+`comparison` is null in one-snapshot mode. With `--previous`, it contains
+the two capture times, a comparison summary, at most 200 value-free change
+entries, an omitted-by-limit count and `same_origin_verified: false`.
+Each change carries course, source, status, identity key, sanitized label and
+changed field **names**, never old/new values. A course-only selection change
+has a null source, key and label. `null` observed or matching count means
+the source failed or was not requested; a successful empty source has count 0.
+`null` displayed grade or points means hidden by default or absent in the
+saved record; use `selection.grade_values_requested` to distinguish the
+opt-in state. `null` due date means no date was recognized in the saved
+snapshot. Course filters affect selected records, not original saved coverage.
+All arrays and source keys have deterministic order.
+
+The command uses only the existing bounded offline snapshot loader. It rejects
+equal or reverse capture timestamps in two-snapshot mode. Invalid options exit
+2; invalid input exits 1 with a fixed error code and no JSON stdout. A valid
+saved snapshot with failed source reads still yields the review envelope; no
+provider call is retried. See [STUDENT_REVIEW.md](STUDENT_REVIEW.md).
+
 The regression suite pins envelopes, required record keys, nullable values,
 empty results, ordering, completeness states, course associations, Unicode
 round trips, stream separation, and exit behavior using fictional fixtures.

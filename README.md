@@ -17,6 +17,11 @@ scoped narrowly to what one student needs to read their own data.
 
 ## Who it is for and what is supported
 
+Saved academic snapshots can also be reviewed entirely offline:
+`d2l student review current.json` shows bounded assignments, grade-item labels,
+announcement titles and source coverage; add `--previous earlier.json` for
+privacy-conscious observed changes. See [Offline student review](docs/STUDENT_REVIEW.md).
+
 For a student who wants to read their **own** courses, assignments, visible grades,
 announcements and syllabus files from a terminal, or to feed them (as JSON) to their own local
 tools. It cannot change anything in Brightspace.

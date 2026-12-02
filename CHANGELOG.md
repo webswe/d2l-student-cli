@@ -5,6 +5,14 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- `d2l student review CURRENT.json [--previous PREVIOUS.json]` creates a bounded
+  offline academic review from saved snapshots. It shows selected assignments,
+  grade-item labels and announcement titles with per-source coverage, observed
+  and omitted counts. Displayed grade values require `--show-grades`. Optional
+  comparison reuses the existing engine and reports field names and uncertainty,
+  without old/new private values or verified-origin claims. Text, Markdown,
+  versioned JSON and exclusive export are supported; no provider calls occur.
+
 - `d2l student briefing` selects up to five records per requested source and course from the existing student snapshot. It shows assignment names, displayed wall-clock dates and statuses, grade-item labels, and announcement titles, with per-source observed/returned/omitted counts and explicit failed or unrequested states. `--show-grades` opts into displayed grade and points strings. Supports course and source selection, a 1-100 item bound, text/Markdown, versioned JSON and secure exclusive export. No new provider requests, calculated grades, inferred deadlines or announcement read state.
 - `d2l snapshot history-search FILE1.json FILE2.json [...] --query TEXT` (new, read-only, offline): searches
   assignments (name), grade items (label) and announcements (title or saved body) across 2-20 explicitly named

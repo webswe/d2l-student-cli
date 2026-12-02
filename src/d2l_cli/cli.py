@@ -229,6 +229,17 @@ from d2l_cli.student_briefing import (
     briefing_json,
     render_briefing,
 )
+from d2l_cli.student_review import (
+    DEFAULT_ITEMS as REVIEW_DEFAULT_ITEMS,
+)
+from d2l_cli.student_review import (
+    MAX_ITEMS as REVIEW_MAX_ITEMS,
+)
+from d2l_cli.student_review import (
+    ReviewInputError,
+    render_review,
+    review_json,
+)
 from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 from d2l_cli.text_search import validate_search_text
@@ -2947,6 +2958,69 @@ def student_briefing(
         ),
         output=output,
     )
+
+
+@student_app.command("review")
+def student_review(
+    current: Annotated[Path, typer.Argument(help="One saved snapshot --json export.")],
+    previous: Annotated[
+        Path | None, typer.Option("--previous", help="Earlier saved snapshot to compare offline.")
+    ] = None,
+    course: Annotated[
+        list[str] | None, typer.Option("--course", help="Exact numeric course id (repeatable).")
+    ] = None,
+    source: Annotated[
+        list[str] | None, typer.Option("--source", help="assignments, grades or announcements.")
+    ] = None,
+    items_per_course: int = typer.Option(
+        REVIEW_DEFAULT_ITEMS,
+        "--items-per-course",
+        help=f"Records shown per source and course (1-{REVIEW_MAX_ITEMS}).",
+    ),
+    group_by: str = typer.Option("course", "--group-by", help="Assignment order: course or date."),
+    show_grades: bool = typer.Option(
+        False, "--show-grades", help="Show saved grade and points strings."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Emit the versioned review JSON."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Review saved academic observations and optional changes entirely offline."""
+    chosen = tuple(source or ())
+    if len(set(chosen)) != len(chosen) or any(s not in SOURCES for s in chosen):
+        _usage_error("--source must be assignments, grades or announcements (each at most once)")
+    ids = tuple(course or ())
+    if len(ids) > 20 or len(set(ids)) != len(ids) or any(not is_numeric_id(c) for c in ids):
+        _usage_error("--course must be a numeric id (each at most once, at most 20)")
+    if not 1 <= items_per_course <= REVIEW_MAX_ITEMS:
+        _usage_error(f"--items-per-course must be between 1 and {REVIEW_MAX_ITEMS}")
+    if group_by not in {"course", "date"}:
+        _usage_error("--group-by must be course or date")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        current_doc = load_snapshot_document(current)
+        previous_doc = load_snapshot_document(previous) if previous is not None else None
+        payload = review_json(
+            current_doc,
+            previous=previous_doc,
+            course_ids=ids,
+            sources=tuple(s for s in SOURCES if s in chosen) or SOURCES,
+            items_per_course=items_per_course,
+            show_grades=show_grades,
+            group_by=group_by,
+        )
+    except CompareInputError as exc:
+        _fail(json_output=json_output, message=f"cannot review snapshot: {exc.code}")
+    except ReviewInputError as exc:
+        _fail(json_output=json_output, message=f"cannot review snapshot: {exc}")
+    if json_output:
+        _emit_report(json.dumps(payload) + "\n", destination=destination)
+    else:
+        _emit_report(
+            render_review(payload, markdown=output_format == "markdown"), destination=destination
+        )
 
 
 @academic_app.command("search")
