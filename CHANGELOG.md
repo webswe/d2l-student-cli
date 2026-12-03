@@ -5,6 +5,13 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Added an offline, bounded `student situation` schema v1 view for external
+  assistants. It composes saved course/source evidence, explicit displayed-date
+  assignment filtering, grade and announcement availability, and value-free
+  observed changes with deterministic pair-scoped IDs. Installed-wheel CI
+  exercises a fictional subprocess consumer. No provider route, assistant
+  dependency, background service, or existing JSON contract changed.
+
 - Added a checked-in fictional offline demonstration with three courses, two
   snapshots and four verified personal board revisions. Prepared separate
   participant and observer evaluation guides, a safe-sharing guide and a

@@ -29,6 +29,7 @@ page contents, cookies or screenshots.
 | `unsupported_schema` or `file_unreadable` | The named file has an unsupported saved format or cannot be read. | Check the file type and explicit filename. Offline commands do not look for nearby files. |
 | `snapshots_not_chronological` | The earlier capture is not strictly older. | Use an older file with `--previous`; capture times are taken from saved files. |
 | `invalid_date_range` in `study plan` | Personal date filter bounds are reversed. | Enter YYYY-MM-DD dates with `--target-from` no later than `--target-to`. |
+| `invalid_date_range` in `student situation` | Displayed academic date bounds are malformed or reversed, or combined with `--due-kind unrecognized`. | Use valid YYYY-MM-DD dates with `--due-from` no later than `--due-to`; omit bounds for unrecognized dates. |
 | `parent_hash_mismatch` or `revision_order` | Supplied board revisions are not a verified ordered chain. | Supply the exact unedited earlier files in older-to-newer order. |
 | An output file already exists | Report and board exports publish only to a new destination. | Choose a new explicit `--output` filename; existing files are never overwritten. |
 | `syllabus fetch` reports an oversized or unsafe document | Files larger than 8 MiB, or documents failing the structural safety check, are refused. | Download the file from Brightspace in your browser instead. |

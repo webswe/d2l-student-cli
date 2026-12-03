@@ -10,9 +10,10 @@ from pathlib import Path
 SKILL_TEXT = """# D2L-CLI agent instructions
 
 Use the standalone `d2l` command only for the student's own Brightspace data.
-The user must install D2L-CLI and complete `d2l auth login` manually in its
-browser. Never automate institutional SSO or MFA, request passwords, inspect
-credential storage, or send authenticated requests directly.
+The user must install D2L-CLI. Live reads require the user to complete
+`d2l auth login` manually in its browser. Saved-file commands are offline and
+need no login. Never automate institutional SSO or MFA, request passwords,
+inspect credential storage, or send authenticated requests directly.
 
 ## Supported reads
 
@@ -23,11 +24,26 @@ credential storage, or send authenticated requests directly.
 - `d2l overview --json`
 - `d2l snapshot --json [--max-courses N] [--sources assignments,grades,announcements]`
 
+After a snapshot has been explicitly saved, offline reads include:
+
+- `d2l student situation CURRENT.json --json [--previous PREVIOUS.json]`
+- `d2l student situation CURRENT.json --due-from YYYY-MM-DD --due-to YYYY-MM-DD --json`
+- `d2l student workspace CURRENT.json --json`
+
+The situation view reports saved records, source statuses, displayed due dates,
+and value-free observed changes. Grade values require `--show-grades`. The
+caller supplies calendar bounds for "today" or "this week"; the CLI never uses
+the host clock or infers overdue or completed work. Use exact course and
+assignment IDs; matching IDs do not prove two files have the same origin.
+
 See the public machine contract at
 https://github.com/webswe/d2l-student-cli/blob/main/docs/MACHINE_INTERFACE.md
 and snapshot schema v1 at
 https://github.com/webswe/d2l-student-cli/blob/main/docs/SNAPSHOT.md.
-Check `schema_version` before consuming a snapshot. Reject unknown versions.
+The situation schema v1 is in
+https://github.com/webswe/d2l-student-cli/blob/main/docs/AGENT_ACADEMIC_INTELLIGENCE.md.
+Check `kind` and `schema_version` before consuming any JSON. Reject unknown
+versions and unexpected envelopes.
 
 ## Subprocess and errors
 

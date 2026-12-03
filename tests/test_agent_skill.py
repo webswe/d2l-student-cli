@@ -162,6 +162,9 @@ def test_generated_text_contains_no_student_data_or_credentials() -> None:
     assert "SSO" in SKILL_TEXT
     assert "partial" in SKILL_TEXT
     assert "Brightspace data" in SKILL_TEXT
+    assert "student situation CURRENT.json --json" in SKILL_TEXT
+    assert "Grade values require `--show-grades`" in SKILL_TEXT
+    assert "Saved-file commands are offline" in SKILL_TEXT
 
 
 @pytest.mark.parametrize(

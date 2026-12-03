@@ -5,6 +5,10 @@ To explore without an account, use the checked-in
 snapshots, boards and reports remain private even when values are hidden;
 see [safe sharing](SAFE_SHARING.md).
 
+For an assistant-facing, date-filtered academic JSON view without manual board
+state, use [student situation](AGENT_ACADEMIC_INTELLIGENCE.md). Its displayed
+calendar-date filters require explicit dates from the caller.
+
 `d2l student workspace CURRENT.json` opens one explicitly named saved academic
 snapshot. Add `--board BOARD.json` for manually tracked actions and
 `--previous PREVIOUS.json` for observed changes. The command is offline: it

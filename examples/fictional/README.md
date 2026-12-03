@@ -20,6 +20,7 @@ $demo = "examples\fictional"
 & $d2l snapshot compare "$demo\previous.json" "$demo\current.json" --summary
 & $d2l study history "$demo\board-v1.json" "$demo\board-v2.json" "$demo\board-v3.json" "$demo\board-v4.json"
 & $d2l student workspace "$demo\current.json" --board "$demo\board-v4.json" --previous "$demo\previous.json"
+& $d2l student situation "$demo\current.json" --due-from 2027-02-12 --due-to 2027-02-12 --previous "$demo\previous.json" --json
 & $d2l study plan "$demo\board-v4.json"
 ```
 

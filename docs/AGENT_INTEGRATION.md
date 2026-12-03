@@ -28,6 +28,14 @@ d2l grades list --course 123 --json
 d2l announcements list --course 123 --json
 ```
 
+For repeated offline academic questions from one saved file, use
+`d2l student situation CURRENT.json --json`. It provides explicit displayed
+calendar-date filters, grounded records, source uncertainty and optional
+value-free observed changes with `--previous`. See
+[agent academic intelligence](AGENT_ACADEMIC_INTELLIGENCE.md) for the additive
+schema and date limitations. It needs no authentication after the snapshot has
+been saved; capture itself remains a live, manually authorized operation.
+
 `123` is a fictional example. Call subprocesses with an argument array, a
 finite timeout, and captured stdout and stderr. Avoid shell interpolation.
 Python consumers can use `d2l_cli.agent_integration.run_snapshot` for this
