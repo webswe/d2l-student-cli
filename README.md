@@ -5,6 +5,27 @@ use `d2l student workspace current.json [--board board.json]`. The companion
 `d2l study plan board.json` organizes personal actions; `d2l guide` lists
 safe command sequences. See [Student workspace](docs/STUDENT_WORKSPACE.md).
 
+**First use on Windows PowerShell:** after the source installation below, run
+`uv run d2l --help`, `uv run d2l setup`, and `uv run d2l guide` to see the
+available paths. These commands do not sign in. When you choose to collect
+your own academic records, run `uv run d2l auth login` and complete the browser
+login yourself, then run `uv run d2l snapshot --json --output current.json`.
+Login and capture use Brightspace; the following commands read only the named
+saved file:
+
+```powershell
+uv run d2l snapshot inspect current.json
+uv run d2l student workspace current.json
+uv run d2l student review current.json
+uv run d2l study create current.json --no-import-assignments --output board-v1.json
+uv run d2l study plan board-v1.json
+```
+
+Use fresh output filenames for each save. The board is personal planning; its
+manual state does not verify a Brightspace submission. For error recovery, see
+[Troubleshooting](docs/TROUBLESHOOTING.md); for tested beta boundaries, see
+[Beta readiness](docs/BETA_READINESS.md).
+
 For a local plan separate from Brightspace records, see
 [offline personal study boards](docs/STUDY_BOARD.md): `d2l study create`, `add`,
 `update`, `batch`, `show`, `find`, `history`, `compare`, `restore`, and read-only

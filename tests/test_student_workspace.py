@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import shlex
 from pathlib import Path
 
 import pytest
@@ -101,6 +102,30 @@ def test_guide_is_inert_and_accurate() -> None:
         assert "&&" not in render_guide(result)
     with pytest.raises(ValueError, match="unknown_guide_topic"):
         guide_json("private")
+
+
+def test_every_guide_template_resolves_to_existing_command_and_flags() -> None:
+    for topic in guide_json()["topics"]:
+        for template in guide_json(topic)["command_templates"]:
+            argv = shlex.split(template)
+            assert argv.pop(0) == "d2l"
+            # --help exits during parsing; no template is executed or file opened.
+            result = runner.invoke(cli.app, [*argv, "--help"])
+            assert result.exit_code == 0, (topic, template, result.output)
+
+
+def test_saved_file_recovery_hints_keep_json_contract(tmp_path: Path) -> None:
+    bad = tmp_path / "private-path.json"
+    bad.write_text("{invalid", encoding="utf-8")
+    args = ["student", "workspace", str(bad)]
+    human = runner.invoke(cli.app, args)
+    machine = runner.invoke(cli.app, [*args, "--json"])
+    assert human.exit_code == machine.exit_code == 1
+    assert human.stderr.startswith("error: cannot open workspace (malformed_json)\n")
+    assert "hint:" in human.stderr
+    assert "hint:" not in machine.stderr
+    assert machine.stdout == ""
+    assert str(bad) not in human.stderr + machine.stderr
 
 
 def test_workspace_duplicate_identity_and_partial_association() -> None:
