@@ -1,5 +1,9 @@
 # Machine-readable interface
 
+The additive `student_workspace`, `student_study_plan`, and
+`student_guided_workflow` schema v1 envelopes are specified in
+[STUDENT_WORKSPACE.md](STUDENT_WORKSPACE.md). Existing envelopes are unchanged.
+
 The additive `student_study_board`, `student_study_board_report`, and
 `student_study_reconciliation` schema v1 contracts are specified in
 [STUDY_BOARD.md](STUDY_BOARD.md). Existing JSON envelopes are unchanged.

@@ -5,6 +5,11 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Added one offline student workspace across saved academic evidence, optional
+  manual board actions and optional observed snapshot changes; added a bounded
+  personal plan with private notes hidden by default and an inert command guide.
+  Source failures, unknown coverage and unverified origins remain explicit.
+
 - Added explicit study-board revision history, personal board comparison, bounded
   local task search, all-or-nothing batch changes, and safe restoration into a
   new revision. Adjacent file hashes are checked without claims of authorship;

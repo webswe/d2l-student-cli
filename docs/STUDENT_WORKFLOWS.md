@@ -1,5 +1,9 @@
 # Saved academic workflow guidance
 
+For source readiness alongside saved courses and optional manual planning, see
+the [offline student workspace](STUDENT_WORKSPACE.md). `d2l guide` prints inert
+command sequences for common tasks.
+
 To turn a saved snapshot into an explicitly authored local study plan, use
 [`d2l study`](STUDY_BOARD.md). The workflow command only assesses source readiness.
 

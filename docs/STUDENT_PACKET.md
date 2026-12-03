@@ -1,5 +1,9 @@
 # Offline academic packet
 
+For a combined orientation view with an optional personal board, use
+[`d2l student workspace`](STUDENT_WORKSPACE.md). The packet remains the
+record-oriented academic report.
+
 For manually maintained study actions based on a saved snapshot, see
 [STUDY_BOARD.md](STUDY_BOARD.md). Packet output is observational evidence;
 the separate board stores personal planning state.

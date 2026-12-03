@@ -527,13 +527,19 @@ def board_report(
 
 
 def reconcile(
-    board: dict[str, Any], snapshot: dict[str, Any], *, limit: int = 100
+    board: dict[str, Any],
+    snapshot: dict[str, Any],
+    *,
+    limit: int = 100,
+    require_newer: bool = True,
+    include_status_counts: bool = False,
 ) -> dict[str, Any]:
     _require(1 <= limit <= 200, "invalid_limit")
-    try:
-        check_order({"generated_at": board["source"]["generated_at"]}, snapshot)
-    except ReviewInputError as exc:
-        raise BoardError(str(exc)) from None
+    if require_newer:
+        try:
+            check_order({"generated_at": board["source"]["generated_at"]}, snapshot)
+        except ReviewInputError as exc:
+            raise BoardError(str(exc)) from None
     courses = {entry["course"]["id"]: entry for entry in snapshot["courses"]}
     assignment_index: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for cid, entry in courses.items():
@@ -544,6 +550,7 @@ def reconcile(
             grouped.setdefault(record["id"], []).append(record)
         assignment_index[cid] = grouped
     observations = []
+    status_counts: dict[str, int] = {}
     for action in board["actions"]:
         ref = action["assignment"]
         if ref is None:
@@ -583,6 +590,7 @@ def reconcile(
                     status = "not_observed"
                 else:
                     status = "unknown_due_to_incomplete_source"
+        status_counts[status] = status_counts.get(status, 0) + 1
         observations.append(
             {
                 "action_id": action["id"],
@@ -595,7 +603,7 @@ def reconcile(
                 "changes": changes,
             }
         )
-    return {
+    result = {
         "kind": "student_study_reconciliation",
         "schema_version": 1,
         "offline": True,
@@ -610,6 +618,9 @@ def reconcile(
         "omitted_by_limit": max(0, len(observations) - limit),
         "observations": observations[:limit],
     }
+    if include_status_counts:
+        result["status_counts"] = status_counts
+    return result
 
 
 def render_report(payload: dict[str, Any], *, markdown: bool = False) -> str:
