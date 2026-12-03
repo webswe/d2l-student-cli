@@ -298,6 +298,64 @@ def main(argv: list[str] | None = None) -> int:
                     and compared.get("kind") == "student_study_reconciliation"
                     and compared.get("planning_state_changed") is False,
                 )
+                r = smoke.run("study", "find", str(board3), "--query", "fictional", "--json")
+                try:
+                    found = json.loads(r.stdout)
+                except ValueError:
+                    found = {}
+                smoke.check(
+                    "installed wheel finds stable action IDs without notes",
+                    r.returncode == 0
+                    and found.get("kind") == "student_study_search"
+                    and "My note" not in r.stdout,
+                )
+                r = smoke.run("study", "history", str(board1), str(board2), str(board3), "--json")
+                try:
+                    historic = json.loads(r.stdout)
+                except ValueError:
+                    historic = {}
+                smoke.check(
+                    "installed wheel verifies explicitly supplied revision links",
+                    r.returncode == 0 and historic.get("status") == "verified_supplied_chain",
+                )
+                r = smoke.run("study", "compare", str(board2), str(board3), "--json")
+                try:
+                    personal_changes = json.loads(r.stdout)
+                except ValueError:
+                    personal_changes = {}
+                smoke.check(
+                    "installed wheel compares personal changes without note values",
+                    r.returncode == 0
+                    and personal_changes.get("kind") == "student_study_comparison"
+                    and "My note" not in r.stdout,
+                )
+                changes = study / "changes.json"
+                changes.write_text(
+                    json.dumps(
+                        {
+                            "kind": "student_study_batch_changes",
+                            "schema_version": 1,
+                            "operations": [
+                                {
+                                    "op_id": "priority",
+                                    "op": "set",
+                                    "task_id": task_id,
+                                    "field": "priority",
+                                    "value": "high",
+                                }
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                board4, board5 = study / "board-4.json", study / "board-5.json"
+                r = smoke.run("study", "batch", str(board3), str(changes), "--output", str(board4))
+                smoke.check("installed wheel batches one new revision", r.returncode == 0)
+                r = smoke.run("study", "restore", str(board4), str(board2), "--output", str(board5))
+                smoke.check(
+                    "installed wheel restores earlier personal state without overwrite",
+                    r.returncode == 0 and board5.is_file() and board4.is_file(),
+                )
         after = sorted(p.name for p in work.iterdir())
         smoke.check("no command created or modified any file", after == before)
 

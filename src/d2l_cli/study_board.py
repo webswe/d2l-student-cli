@@ -315,18 +315,38 @@ def create_board(
 
 
 def load_board(path: Path) -> tuple[dict[str, Any], str]:
+    raw = load_local_json_bytes(path, MAX_BOARD_BYTES, "board_too_large")
+    return validate_board(parse_local_json(raw)), hashlib.sha256(raw).hexdigest()
+
+
+def load_local_json_bytes(path: Path, limit: int, too_large_code: str) -> bytes:
+    """Read one named, bounded regular file without exposing its path or contents."""
     try:
         info = os.lstat(path)
     except (OSError, ValueError):
         raise BoardError("file_unreadable") from None
     _require(stat.S_ISREG(info.st_mode) and not stat.S_ISLNK(info.st_mode), "not_a_regular_file")
-    _require(info.st_size <= MAX_BOARD_BYTES, "board_too_large")
+    _require(info.st_size <= limit, too_large_code)
     try:
-        with open(path, "rb") as handle:
-            raw = handle.read(MAX_BOARD_BYTES + 1)
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(path, flags)
+        with os.fdopen(descriptor, "rb") as handle:
+            opened = os.fstat(handle.fileno())
+            _require(
+                stat.S_ISREG(opened.st_mode)
+                and (opened.st_dev, opened.st_ino) == (info.st_dev, info.st_ino),
+                "file_changed",
+            )
+            raw = handle.read(info.st_size + 1)
     except OSError:
         raise BoardError("file_unreadable") from None
-    _require(len(raw) <= MAX_BOARD_BYTES, "board_too_large")
+    _require(len(raw) == info.st_size, "file_changed")
+    _require(len(raw) <= limit, too_large_code)
+    return raw
+
+
+def parse_local_json(raw: bytes) -> Any:
+    """Parse strict UTF-8 JSON with unique keys and finite numbers only."""
 
     def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
@@ -344,7 +364,7 @@ def load_board(path: Path) -> tuple[dict[str, Any], str]:
         )
     except (UnicodeError, ValueError, RecursionError):
         raise BoardError("malformed_json") from None
-    return validate_board(value), hashlib.sha256(raw).hexdigest()
+    return value
 
 
 def encode_board(board: dict[str, Any]) -> bytes:

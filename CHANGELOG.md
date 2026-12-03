@@ -5,6 +5,12 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Added explicit study-board revision history, personal board comparison, bounded
+  local task search, all-or-nothing batch changes, and safe restoration into a
+  new revision. Adjacent file hashes are checked without claims of authorship;
+  missing revisions remain unverified, not corrupt. Comparison hides note values,
+  and restoration preserves later actions and current provider observations.
+
 - Added offline personal study boards with imported assignment references,
   manually authored actions, states, priorities, notes and target dates;
   immutable no-overwrite revisions; bounded text, Markdown and JSON reports;

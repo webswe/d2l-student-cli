@@ -254,6 +254,30 @@ from d2l_cli.study_board import (
 from d2l_cli.study_board import (
     render_report as render_study_report,
 )
+from d2l_cli.study_revisions import (
+    batch as batch_study_changes,
+)
+from d2l_cli.study_revisions import (
+    compare as compare_study_boards,
+)
+from d2l_cli.study_revisions import (
+    find as find_study_actions,
+)
+from d2l_cli.study_revisions import (
+    history as study_history_report,
+)
+from d2l_cli.study_revisions import (
+    json_report as study_json_report,
+)
+from d2l_cli.study_revisions import (
+    load_changes,
+)
+from d2l_cli.study_revisions import (
+    render as render_study_revision_report,
+)
+from d2l_cli.study_revisions import (
+    restore as restore_study_board,
+)
 from d2l_cli.syllabus_notes import syllabus_find_notes
 from d2l_cli.syllabus_service import SyllabusService
 from d2l_cli.text_search import validate_search_text
@@ -3320,6 +3344,157 @@ def study_reconcile(
         else render_study_report(payload, markdown=output_format == "markdown"),
         destination=destination,
     )
+
+
+def _study_report_options(
+    output_format: str, json_output: bool, output: Path | None
+) -> Path | None:
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    return _preflight_output(output, "json" if json_output else output_format)
+
+
+def _emit_study_revision_report(
+    payload: dict[str, Any], *, json_output: bool, output_format: str, destination: Path | None
+) -> None:
+    _emit_report(
+        study_json_report(payload)
+        if json_output
+        else render_study_revision_report(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
+@study_app.command("history")
+def study_history(
+    boards: Annotated[
+        list[Path],
+        typer.Argument(help="Explicit board revision files (1-20); no directory search."),
+    ],
+    summary: bool = typer.Option(
+        False, "--summary", help="Show first and latest supplied entries only."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Versioned JSON history report."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Inspect named immutable revisions and verify supplied adjacent links."""
+    destination = _study_report_options(output_format, json_output, output)
+    try:
+        payload = study_history_report(boards, summary=summary)
+    except BoardError as exc:
+        _fail(json_output=json_output, message=f"cannot inspect history ({exc.code})")
+    _emit_study_revision_report(
+        payload, json_output=json_output, output_format=output_format, destination=destination
+    )
+
+
+@study_app.command("compare")
+def study_compare(
+    older_path: Annotated[Path, typer.Argument(help="Older board revision JSON file.")],
+    newer_path: Annotated[Path, typer.Argument(help="Newer board revision JSON file.")],
+    limit: int = typer.Option(100, "--limit", help="Maximum changes shown (1-200)."),
+    json_output: bool = typer.Option(False, "--json", help="Versioned JSON comparison."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Compare personal changes by action ID without revealing note values."""
+    destination = _study_report_options(output_format, json_output, output)
+    try:
+        older, old_hash = load_board(older_path)
+        newer, _ = load_board(newer_path)
+        payload = compare_study_boards(older, old_hash, newer, limit=limit)
+    except BoardError as exc:
+        _fail(json_output=json_output, message=f"cannot compare boards ({exc.code})")
+    _emit_study_revision_report(
+        payload, json_output=json_output, output_format=output_format, destination=destination
+    )
+
+
+@study_app.command("batch")
+def study_batch(
+    board_path: Annotated[Path, typer.Argument(help="Current board revision JSON file.")],
+    changes_path: Annotated[Path, typer.Argument(help="Explicit versioned changes JSON file.")],
+    output: Annotated[
+        Path, typer.Option("--output", help="New immutable board revision JSON file.")
+    ],
+) -> None:
+    """Apply ordered manual changes in one new revision, all or nothing."""
+    destination = _study_destination(output, board_path)
+    if destination == changes_path.resolve():
+        _usage_error("--output must differ from the changes file")
+    try:
+        board, digest = load_board(board_path)
+        changes = load_changes(changes_path)
+        revised, created = batch_study_changes(board, digest, changes)
+    except BoardError as exc:
+        _fail(json_output=False, message=f"cannot apply study changes ({exc.code})")
+    _write_board(revised, destination)
+    for item in created:
+        typer.echo(f"{item['op_id']}: new action ID {item['action_id']}", err=True)
+
+
+@study_app.command("find")
+def study_find(
+    board_path: Annotated[Path, typer.Argument(help="Saved board revision JSON file.")],
+    query: str = typer.Option(
+        ..., "--query", help="Local title, ID, course, state, priority or target date text."
+    ),
+    state: Annotated[str | None, typer.Option("--state", help="Filter manual state.")] = None,
+    priority: Annotated[
+        str | None, typer.Option("--priority", help="Filter manual priority.")
+    ] = None,
+    course_id: Annotated[
+        str | None, typer.Option("--course-id", help="Filter exact course ID.")
+    ] = None,
+    kind: Annotated[str | None, typer.Option("--kind", help="personal or assignment.")] = None,
+    limit: int = typer.Option(50, "--limit", help="Maximum actions shown (1-200)."),
+    json_output: bool = typer.Option(False, "--json", help="Versioned JSON search report."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Find exact action IDs locally; personal notes are never searched."""
+    destination = _study_report_options(output_format, json_output, output)
+    try:
+        board, _ = load_board(board_path)
+        payload = find_study_actions(
+            board,
+            query,
+            state=state,
+            priority=priority,
+            course_id=course_id,
+            kind=kind,
+            limit=limit,
+        )
+    except BoardError as exc:
+        _fail(json_output=json_output, message=f"cannot find study action ({exc.code})")
+    _emit_study_revision_report(
+        payload, json_output=json_output, output_format=output_format, destination=destination
+    )
+
+
+@study_app.command("restore")
+def study_restore(
+    current_path: Annotated[
+        Path, typer.Argument(help="Current board revision JSON file; becomes direct parent.")
+    ],
+    earlier_path: Annotated[
+        Path, typer.Argument(help="Earlier board revision whose personal plan is restored.")
+    ],
+    output: Annotated[
+        Path, typer.Option("--output", help="New immutable board revision JSON file.")
+    ],
+) -> None:
+    """Restore earlier manual fields while retaining later actions and current provider evidence."""
+    destination = _study_destination(output, current_path)
+    try:
+        current, current_hash = load_board(current_path)
+        earlier, earlier_hash = load_board(earlier_path)
+        revised, payload = restore_study_board(current, current_hash, earlier, earlier_hash)
+    except BoardError as exc:
+        _fail(json_output=False, message=f"cannot restore study plan ({exc.code})")
+    _write_board(revised, destination)
+    typer.echo(render_study_revision_report(payload), err=True)
 
 
 @academic_app.command("search")

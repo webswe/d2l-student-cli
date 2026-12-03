@@ -2,7 +2,8 @@
 
 For a local plan separate from Brightspace records, see
 [offline personal study boards](docs/STUDY_BOARD.md): `d2l study create`, `add`,
-`update`, `show`, and read-only `reconcile`. Board files are written only to
+`update`, `batch`, `show`, `find`, `history`, `compare`, `restore`, and read-only
+`reconcile`. Board files are written only to
 explicit new destinations and manual `done` never means submitted.
 
 A personal, GET-only command-line tool for **your own** Brightspace/D2L
