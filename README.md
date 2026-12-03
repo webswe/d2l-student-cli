@@ -4,6 +4,9 @@ For one offline view of saved academic evidence and optional manual planning,
 use `d2l student workspace current.json [--board board.json]`. The companion
 `d2l study plan board.json` organizes personal actions; `d2l guide` lists
 safe command sequences. See [Student workspace](docs/STUDENT_WORKSPACE.md).
+For a bounded JSON academic situation with explicit displayed due-date filters
+and optional observed changes, use `d2l student situation current.json --json`;
+see [agent academic intelligence](docs/AGENT_ACADEMIC_INTELLIGENCE.md).
 
 **No account needed to try it:** the [fictional offline demonstration](examples/fictional/README.md)
 opens three sample courses, a snapshot comparison and a personal board without
@@ -246,6 +249,7 @@ accepted. A locally present session is not reported as authenticated unless that
 | `uv run d2l overview --json` | Emits the full grouped academic overview as JSON. |
 | `uv run d2l snapshot --json` | Emits a bounded, versioned academic snapshot with per-source statuses. |
 | `uv run d2l student briefing [--course BIO200] [--source assignments] [--items-per-course 5] [--show-grades]` | Read a bounded selection of assignment, grade-item and announcement records across courses. Grade values are opt-in; use `--format markdown`, `--json` or `--output` to save a report. See docs/ACADEMIC_VIEWS.md. |
+| `uv run d2l student situation current.json --json [--previous old.json] [--due-from YYYY-MM-DD] [--due-to YYYY-MM-DD]` | Offline, bounded academic observations and optional value-free comparison events from named saved snapshots. Displayed grade values require `--show-grades`; dates have no verified timezone. See docs/AGENT_ACADEMIC_INTELLIGENCE.md. |
 | `uv run d2l snapshot --format markdown` | Renders that same bounded snapshot as a safe Markdown report. |
 | `uv run d2l snapshot --json --output snap.json` | Writes the snapshot to a **new** local file (never overwrites). See docs/REPORT_EXPORT.md. |
 | `uv run d2l snapshot history-search a.json b.json [c.json ...] --query TEXT [--course <id>] [--source <s>] [--json]` | Search assignments, grade items and announcements across 2-20 saved snapshots; records keep their provider identity across renames. Offline; origin not verified. See docs/SNAPSHOT_HISTORY_SEARCH.md. |

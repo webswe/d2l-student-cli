@@ -241,6 +241,13 @@ from d2l_cli.student_review import (
     render_review,
     review_json,
 )
+from d2l_cli.student_situation import (
+    DEFAULT_ITEMS as SITUATION_DEFAULT_ITEMS,
+)
+from d2l_cli.student_situation import (
+    MAX_ITEMS as SITUATION_MAX_ITEMS,
+)
+from d2l_cli.student_situation import render_situation, situation_json
 from d2l_cli.student_workflows import packet_json, render_packet, render_workflow, workflow_json
 from d2l_cli.student_workspace import plan_json, render_plan, render_workspace, workspace_json
 from d2l_cli.study_board import (
@@ -789,7 +796,8 @@ _OFFLINE_RECOVERY = {
     "unsupported_schema": "Use a supported v1 saved file with this version of the CLI.",
     "snapshots_not_chronological": "Pass a strictly earlier capture with --previous.",
     "invalid_date_range": (
-        "Use personal YYYY-MM-DD bounds with --target-from no later than --target-to."
+        "Use valid YYYY-MM-DD bounds in ascending order: --due-from/--due-to "
+        "for displayed academic dates or --target-from/--target-to for personal dates."
     ),
     "parent_hash_mismatch": (
         "Check the exact board revision files; do not edit an earlier revision in place."
@@ -3206,6 +3214,84 @@ def student_workspace(
         json.dumps(payload) + "\n"
         if json_output
         else render_workspace(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
+@student_app.command("situation")
+def student_situation(
+    current: Annotated[Path, typer.Argument(help="Explicit saved snapshot JSON file.")],
+    previous: Annotated[
+        Path | None, typer.Option("--previous", help="Earlier saved snapshot for observed changes.")
+    ] = None,
+    course: Annotated[
+        list[str] | None, typer.Option("--course", help="Exact numeric course id (repeatable).")
+    ] = None,
+    due_from: Annotated[
+        str | None,
+        typer.Option("--due-from", help="First displayed due calendar date, YYYY-MM-DD."),
+    ] = None,
+    due_to: Annotated[
+        str | None,
+        typer.Option("--due-to", help="Last displayed due calendar date, YYYY-MM-DD."),
+    ] = None,
+    due_kind: str = typer.Option(
+        "any", "--due-kind", help="Select any, recognized or unrecognized displayed dates."
+    ),
+    limit: int = typer.Option(
+        SITUATION_DEFAULT_ITEMS,
+        "--limit",
+        help=f"Items shown per academic source and change events (1-{SITUATION_MAX_ITEMS}).",
+    ),
+    show_grades: bool = typer.Option(
+        False, "--show-grades", help="Include saved displayed grade and points strings."
+    ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit student_academic_situation schema v1."
+    ),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Compose grounded academic observations from explicit saved files, offline."""
+    ids = tuple(course or ())
+    if len(ids) > 20 or len(set(ids)) != len(ids) or any(not is_numeric_id(c) for c in ids):
+        _usage_error("--course must be a numeric id (each at most once, at most 20)")
+    if not 1 <= limit <= SITUATION_MAX_ITEMS:
+        _usage_error(f"--limit must be between 1 and {SITUATION_MAX_ITEMS}")
+    if due_kind not in {"any", "recognized", "unrecognized"}:
+        _usage_error("--due-kind must be any, recognized or unrecognized")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        current_doc = load_snapshot_document(current)
+        previous_doc = load_snapshot_document(previous) if previous is not None else None
+        payload = situation_json(
+            current_doc,
+            previous=previous_doc,
+            course_ids=ids,
+            due_from=due_from,
+            due_to=due_to,
+            due_kind=due_kind,
+            limit=limit,
+            show_grades=show_grades,
+        )
+    except CompareInputError as exc:
+        _fail(
+            json_output=json_output,
+            message=f"cannot assess situation: {exc.code}",
+            hint_code=exc.code,
+        )
+    except ReviewInputError as exc:
+        _fail(
+            json_output=json_output,
+            message=f"cannot assess situation: {exc}",
+            hint_code=str(exc),
+        )
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_situation(payload, markdown=output_format == "markdown"),
         destination=destination,
     )
 

@@ -6,6 +6,11 @@ real output private; see [safe sharing](SAFE_SHARING.md). The checked-in
 [fictional demonstration](../examples/fictional/README.md) is suitable for
 integration experiments without an account.
 
+The additive offline `student_academic_situation` schema v1 envelope is
+specified in [agent academic intelligence](AGENT_ACADEMIC_INTELLIGENCE.md).
+It composes explicit saved snapshots, displayed-date filters, source statuses
+and optional value-free change events. Existing contracts remain unchanged.
+
 The additive `student_workspace`, `student_study_plan`, and
 `student_guided_workflow` schema v1 envelopes are specified in
 [STUDENT_WORKSPACE.md](STUDENT_WORKSPACE.md). Existing envelopes are unchanged.
