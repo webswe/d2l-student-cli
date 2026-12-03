@@ -1,5 +1,10 @@
 # Offline student workspace and personal plan
 
+To explore without an account, use the checked-in
+[fictional demonstration](../examples/fictional/README.md). Real saved
+snapshots, boards and reports remain private even when values are hidden;
+see [safe sharing](SAFE_SHARING.md).
+
 `d2l student workspace CURRENT.json` opens one explicitly named saved academic
 snapshot. Add `--board BOARD.json` for manually tracked actions and
 `--previous PREVIOUS.json` for observed changes. The command is offline: it

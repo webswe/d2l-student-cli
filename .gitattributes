@@ -4,3 +4,4 @@
 *.toml text eol=lf
 *.yml text eol=lf
 uv.lock text eol=lf
+examples/fictional/board-v*.json text eol=lf

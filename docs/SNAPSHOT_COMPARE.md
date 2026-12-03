@@ -24,6 +24,8 @@ The input must be a regular file (not a symlink, directory or device), UTF-8
 (a UTF-8 byte-order mark is accepted). Windows PowerShell 5.1's `>` redirection
 writes UTF-16; that is refused with `unsupported_encoding_utf16`, so prefer
 `d2l snapshot --json --output snap.json`.
+Duplicate JSON keys at any depth are refused as `malformed_json`; a later key
+cannot silently replace an earlier saved value.
 
 Failures exit `1` with `error: cannot compare: <code>` on stderr and nothing on
 stdout. The code is one of `file_unreadable`, `not_a_regular_file`,

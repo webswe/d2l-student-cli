@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "generated_at": "2027-01-01T12:00:00+00:00",
+  "requested_sources": [
+    "assignments",
+    "grades"
+  ],
+  "successful_sources": [
+    "assignments",
+    "grades"
+  ],
+  "partial": false,
+  "service_calls": 7,
+  "http_request_count": null,
+  "courses": [
+    {
+      "course": {
+        "id": "101",
+        "code": "DEMO101",
+        "name": "Fictional Astronomy"
+      },
+      "sources": {
+        "assignments": {
+          "status": "success",
+          "completeness": "below_page_size_boundary",
+          "error_code": null,
+          "observed_row_count": 1,
+          "page_size_ceiling": 100
+        },
+        "grades": {
+          "status": "success",
+          "completeness": "unknown",
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        },
+        "announcements": {
+          "status": "not_requested",
+          "completeness": null,
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        }
+      },
+      "assignments": [
+        {
+          "id": "1001",
+          "course_id": "101",
+          "name": "Fictional star-map worksheet",
+          "due_date": "2027-02-10T17:00:00",
+          "submission_status": null,
+          "score": null
+        }
+      ],
+      "grade_items": [
+        {
+          "course_id": "101",
+          "label": "Fictional practice quiz",
+          "displayed_grade": "FICTIONAL 7/10",
+          "displayed_points": null,
+          "displayed_weight": null
+        }
+      ],
+      "announcements": []
+    },
+    {
+      "course": {
+        "id": "202",
+        "code": "DEMO202",
+        "name": "Fictional History"
+      },
+      "sources": {
+        "assignments": {
+          "status": "success",
+          "completeness": "below_page_size_boundary",
+          "error_code": null,
+          "observed_row_count": 0,
+          "page_size_ceiling": 100
+        },
+        "grades": {
+          "status": "success",
+          "completeness": "unknown",
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        },
+        "announcements": {
+          "status": "not_requested",
+          "completeness": null,
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        }
+      },
+      "assignments": [],
+      "grade_items": [],
+      "announcements": []
+    },
+    {
+      "course": {
+        "id": "303",
+        "code": "DEMO303",
+        "name": "Fictional Design"
+      },
+      "sources": {
+        "assignments": {
+          "status": "success",
+          "completeness": "below_page_size_boundary",
+          "error_code": null,
+          "observed_row_count": 1,
+          "page_size_ceiling": 100
+        },
+        "grades": {
+          "status": "success",
+          "completeness": "unknown",
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        },
+        "announcements": {
+          "status": "not_requested",
+          "completeness": null,
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        }
+      },
+      "assignments": [
+        {
+          "id": "3001",
+          "course_id": "303",
+          "name": "Fictional sketch draft",
+          "due_date": "2027-02-20T17:00:00",
+          "submission_status": null,
+          "score": null
+        }
+      ],
+      "grade_items": [],
+      "announcements": []
+    }
+  ]
+}

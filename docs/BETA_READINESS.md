@@ -1,7 +1,10 @@
-# Student CLI beta readiness (Session XXIV)
+# Student CLI beta readiness (Session XXV)
 
 This is a scope and evidence checklist, not permission to publish. The product
-remains a Windows source preview. The older [release-readiness assessment](RELEASE_READINESS.md)
+remains a Windows source preview. The [fictional demonstration](../examples/fictional/README.md)
+and [evaluation protocol](FIRST_TIME_STUDENT_EVALUATION.md) make independent
+student testing possible, but no independent participant has been observed.
+The older [release-readiness assessment](RELEASE_READINESS.md)
 records historical packaging decisions; its 2026-11-28 command and package
 facts should not be read as the current command inventory.
 
@@ -37,30 +40,30 @@ student explicitly runs them.
 | Saved-file failures supplied fixed codes but little immediate recovery guidance. | Human stderr adds fixed hints for selected common codes; JSON stderr and exit behavior stay unchanged. |
 | A short offline path was buried below installation text. | README now gives a first-use path with live and offline steps separated. |
 
-## Readiness matrix
+## Current readiness matrix
 
 | Area | Status | Evidence and remaining condition |
 |---|---|---|
-| Offline student functionality | VERIFIED | Synthetic installed-CLI journey covers snapshot inspection, review, source failure, comparison, board revisions, workspace, plan, exports and recovery. |
-| Command usability | NEEDS WORK | Help and guide sequences improved; user observation with first-time students has not occurred. |
-| Windows packaging and installation | VERIFIED | Wheel build, isolated install and entry-point checks are CI gates; record exact Session XXIV results in the PR. |
-| Documentation | NEEDS WORK | First-use path and recovery guidance are current; historical release documents still contain dated assessments. |
-| Security and privacy | VERIFIED | Synthetic offline paths use scrubbed environment, null keyring, fixed errors, private-value defaults and exclusive publication. This is bounded offline evidence. |
-| Python compatibility | VERIFIED | Windows 3.11, 3.12 and 3.13 are the supported test matrix; exact results belong in the PR. |
-| Live provider validation | DEFERRED | Prohibited for Session XXIV. Kennesaw State University remains the sole previously validated institution; current behavior requires a separately authorized supervised check. |
-| Distribution publication | BLOCKED | Owner approval, version/release process, current index-name verification and publication checks are separate decisions. No package, release or tag is created here. |
-| macOS/Linux support | NOT APPLICABLE | This Windows-only preview does not claim those platforms. |
+| Offline product readiness | VERIFIED | The checked-in fictional snapshots and board chain are validated, and an installed-CLI dry run covers evidence, planning, privacy and exports. This is offline evidence only. |
+| First-time student usability | PENDING HUMAN VALIDATION | Participant tasks and observer criteria are prepared; no independent participant, completion rate or feedback exists. |
+| Windows installation readiness | VERIFIED | Windows 3.11–3.13 remain the test matrix; exact Session XXV wheel, install and CI results are recorded in the PR. |
+| Documentation readiness | NEEDS WORK | Current entry points, demo and safe-sharing guidance are linked and checked; comprehension still needs an independent student evaluation. Dated assessments remain historical. |
+| Privacy and security readiness | VERIFIED | Fictional offline tests verify grade/note opt-ins, raw-file warnings, path-free errors and exclusive output. Live-provider behavior is outside this result. |
+| Live provider compatibility | DEFERRED | Requires a separate owner-approved, bounded supervised check of an exact candidate commit; see [protocol](SESSION_XXV_PROVIDER_PROTOCOL.md). |
+| Distribution readiness | BLOCKED | Current `0.1.0` metadata and older annotated tag require an owner version decision before a new release candidate; see [audit](SESSION_XXV_RELEASE_AUDIT.md). |
+| Stable release readiness | BLOCKED | Independent student usability, supervised provider evidence, version choice and publication gates are outstanding. Passing CI alone is insufficient. |
+| macOS/Linux support | NOT APPLICABLE | This Windows-only preview makes no support claim for those platforms. |
 
 ## Prioritized backlog
 
-1. Observe a first-time Windows student completing installation, capture and
-   offline review; address concrete confusion found during that test.
-2. With separate owner authorization, perform bounded supervised provider
-   validation against the supported institution before claiming a release.
-3. Before publication, re-check distribution naming, dependency advisories,
-   artifact provenance and release instructions against the actual candidate.
-4. Keep dated release assessments as history; consolidate them only when the
-   owner schedules a release-preparation task.
+1. Run the prepared fictional offline evaluation with one independent Windows
+   student and fix only observed confusion. Do not require live account access.
+2. Ask the owner to choose a new candidate version because the existing
+   annotated `v0.1.0` tag points to older source. Do not move it.
+3. Request separate approval for the narrow supervised provider protocol on
+   an exact candidate commit before making any current compatibility claim.
+4. At a later approved release candidate, recheck PyPI naming, advisories,
+   artifact provenance, notes and install behavior against that exact commit.
 
 Passing offline tests establishes that the saved-file workflows and packaging
 behave as tested. It does not establish institutional compatibility or stable

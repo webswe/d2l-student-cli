@@ -92,6 +92,8 @@ jobs:
           # Offline student workflow against the installed wheel (fictional files, null keyring).
           uv run --no-project python scripts/acceptance_smoke.py --executable wheel-env\Scripts\d2l.exe
           if ($LASTEXITCODE -ne 0) { throw "installed-wheel acceptance smoke failed" }
+          uv run --no-project python scripts/verify_fictional_demo.py --executable wheel-env\Scripts\d2l.exe --demo-dir examples\fictional
+          if ($LASTEXITCODE -ne 0) { throw "fictional demo acceptance failed" }
           $global:LASTEXITCODE = 0
 
   advisories:

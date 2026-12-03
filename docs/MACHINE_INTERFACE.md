@@ -1,5 +1,11 @@
 # Machine-readable interface
 
+JSON output may contain academic identifiers, displayed grade strings,
+announcement text or personal planning data, depending on the command. Keep
+real output private; see [safe sharing](SAFE_SHARING.md). The checked-in
+[fictional demonstration](../examples/fictional/README.md) is suitable for
+integration experiments without an account.
+
 The additive `student_workspace`, `student_study_plan`, and
 `student_guided_workflow` schema v1 envelopes are specified in
 [STUDENT_WORKSPACE.md](STUDENT_WORKSPACE.md). Existing envelopes are unchanged.
