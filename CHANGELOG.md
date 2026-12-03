@@ -5,6 +5,14 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Added a checked-in fictional offline demonstration with three courses, two
+  snapshots and four verified personal board revisions. Prepared separate
+  participant and observer evaluation guides, a safe-sharing guide and a
+  bounded future provider-check proposal. Installed-wheel CI now verifies the
+  demo; release readiness documentation distinguishes the old v0.1.0 tag from
+  the current candidate. Snapshot v1 loading now rejects duplicate JSON keys
+  with the existing `malformed_json` error code.
+
 - Clarified live versus offline command help and first-use guidance. Corrected
   guide sequencing so setup and manual login precede capture, and action search
   uses the board revision that contains the added action. Saved-file errors now

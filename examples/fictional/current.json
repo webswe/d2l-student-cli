@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "generated_at": "2027-01-02T12:00:00+00:00",
+  "requested_sources": [
+    "assignments",
+    "grades",
+    "announcements"
+  ],
+  "successful_sources": [
+    "grades",
+    "announcements"
+  ],
+  "partial": true,
+  "service_calls": 10,
+  "http_request_count": null,
+  "courses": [
+    {
+      "course": {
+        "id": "101",
+        "code": "DEMO101",
+        "name": "Fictional Astronomy"
+      },
+      "sources": {
+        "assignments": {
+          "status": "success",
+          "completeness": "below_page_size_boundary",
+          "error_code": null,
+          "observed_row_count": 2,
+          "page_size_ceiling": 100
+        },
+        "grades": {
+          "status": "success",
+          "completeness": "unknown",
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        },
+        "announcements": {
+          "status": "success",
+          "completeness": "unknown",
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        }
+      },
+      "assignments": [
+        {
+          "id": "1001",
+          "course_id": "101",
+          "name": "Fictional star-map worksheet",
+          "due_date": "2027-02-12T17:00:00",
+          "submission_status": null,
+          "score": null
+        },
+        {
+          "id": "1002",
+          "course_id": "101",
+          "name": "Fictional lab reflection",
+          "due_date": "2027-02-18T17:00:00",
+          "submission_status": null,
+          "score": null
+        }
+      ],
+      "grade_items": [
+        {
+          "course_id": "101",
+          "label": "Fictional practice quiz",
+          "displayed_grade": "FICTIONAL 8/10",
+          "displayed_points": null,
+          "displayed_weight": null
+        }
+      ],
+      "announcements": [
+        {
+          "course_id": "101",
+          "announcement_id": "5001",
+          "title": "Fictional observatory notice",
+          "body": "FICTIONAL ANNOUNCEMENT BODY: bring a paper star chart."
+        }
+      ]
+    },
+    {
+      "course": {
+        "id": "202",
+        "code": "DEMO202",
+        "name": "Fictional History"
+      },
+      "sources": {
+        "assignments": {
+          "status": "success",
+          "completeness": "below_page_size_boundary",
+          "error_code": null,
+          "observed_row_count": 0,
+          "page_size_ceiling": 100
+        },
+        "grades": {
+          "status": "success",
+          "completeness": "unknown",
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        },
+        "announcements": {
+          "status": "success",
+          "completeness": "unknown",
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        }
+      },
+      "assignments": [],
+      "grade_items": [],
+      "announcements": []
+    },
+    {
+      "course": {
+        "id": "303",
+        "code": "DEMO303",
+        "name": "Fictional Design"
+      },
+      "sources": {
+        "assignments": {
+          "status": "failed",
+          "completeness": null,
+          "error_code": "ProviderEndpointChangedError",
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        },
+        "grades": {
+          "status": "success",
+          "completeness": "unknown",
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        },
+        "announcements": {
+          "status": "success",
+          "completeness": "unknown",
+          "error_code": null,
+          "observed_row_count": null,
+          "page_size_ceiling": null
+        }
+      },
+      "assignments": [],
+      "grade_items": [],
+      "announcements": [
+        {
+          "course_id": "303",
+          "announcement_id": "5003",
+          "title": "Fictional studio update",
+          "body": "FICTIONAL STUDIO BODY: example only."
+        }
+      ]
+    }
+  ]
+}

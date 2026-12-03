@@ -5,6 +5,13 @@ use `d2l student workspace current.json [--board board.json]`. The companion
 `d2l study plan board.json` organizes personal actions; `d2l guide` lists
 safe command sequences. See [Student workspace](docs/STUDENT_WORKSPACE.md).
 
+**No account needed to try it:** the [fictional offline demonstration](examples/fictional/README.md)
+opens three sample courses, a snapshot comparison and a personal board without
+login, institutional settings or provider access. Installation still downloads
+the source and Python dependencies. The [first-time evaluation walkthrough](docs/FIRST_TIME_STUDENT_EVALUATION.md)
+and [observer checklist](docs/FIRST_TIME_STUDENT_OBSERVER.md) are prepared for
+a future independent student session; no such session has been recorded.
+
 **First use on Windows PowerShell:** after the source installation below, run
 `uv run d2l --help`, `uv run d2l setup`, and `uv run d2l guide` to see the
 available paths. These commands do not sign in. When you choose to collect
@@ -25,6 +32,13 @@ Use fresh output filenames for each save. The board is personal planning; its
 manual state does not verify a Brightspace submission. For error recovery, see
 [Troubleshooting](docs/TROUBLESHOOTING.md); for tested beta boundaries, see
 [Beta readiness](docs/BETA_READINESS.md).
+
+For focused help, use [academic review](docs/STUDENT_REVIEW.md),
+[study planning](docs/STUDY_BOARD.md), [troubleshooting](docs/TROUBLESHOOTING.md),
+[machine-readable integration](docs/MACHINE_INTERFACE.md),
+[privacy and safe sharing](docs/SAFE_SHARING.md), and
+[release process](docs/RELEASING.md). These are the current entry points;
+dated readiness assessments are historical evidence.
 
 For a local plan separate from Brightspace records, see
 [offline personal study boards](docs/STUDY_BOARD.md): `d2l study create`, `add`,
@@ -108,7 +122,8 @@ unverified.
 
 ## Install on Windows
 
-Setup is four separate steps. None of them signs you in.
+Full live-use setup has four separate steps. None of them signs you in. For the
+fictional offline demonstration, step 3 (the browser runtime) can be skipped.
 
 **1. Get the source.** In Windows PowerShell:
 
@@ -124,8 +139,8 @@ globally):
 uv sync --locked
 ```
 
-**3. Install the browser runtime.** Installing the Python package does not install Chromium, which
-`auth login` uses:
+**3. Install the browser runtime for live login.** Installing the Python package does not install
+Chromium, which `auth login` uses. The fictional offline demonstration does not need it:
 
 ```powershell
 uv run playwright install chromium

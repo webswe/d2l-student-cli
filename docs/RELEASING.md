@@ -1,5 +1,13 @@
 # Release process
 
+**Current candidate note (Session XXV):** the annotated `v0.1.0` tag already
+points to an earlier source commit, not the present candidate. It has no
+GitHub Release or published distribution. The earlier first-release sequence
+below is historical where it says the tag is still to be created. Never move
+the tag or publish different source under an already used version. The owner
+must decide the next PEP 440 version before any release candidate is built for
+sharing; see [the current beta assessment](BETA_READINESS.md).
+
 This project uses Python package metadata and Git tags for different but
 coordinated purposes. Releases are owner-approved, local-first operations; no
 automation may push, publish, or create a final tag without explicit approval.

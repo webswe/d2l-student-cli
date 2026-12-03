@@ -47,6 +47,10 @@ Errors print a fixed code (`destination_exists`, `parent_is_link`,
 
 ## Privacy
 
+Exclusive publication protects an existing destination; it does not make the
+report anonymous. See [safe sharing](SAFE_SHARING.md) for the contents and
+defaults of snapshots, boards and report formats.
+
 `student review` uses this same exclusive exporter for text, Markdown and JSON.
 It reads only the explicitly named snapshot input files; `--output` is the only
 way it writes an academic report. A saved review can contain private displayed

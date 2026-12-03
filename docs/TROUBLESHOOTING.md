@@ -1,5 +1,9 @@
 # Troubleshooting
 
+For a safe reproduction, use the [fictional demonstration](../examples/fictional/README.md)
+and the [safe-sharing guide](SAFE_SHARING.md). Do not attach a real snapshot,
+board, report or terminal transcript to a public issue.
+
 Run `d2l diagnostics --json` for local-only version, dependency and base-URL
 checks. It does not inspect session storage or verify Brightspace access;
 see [the diagnostics contract](DIAGNOSTICS.md).

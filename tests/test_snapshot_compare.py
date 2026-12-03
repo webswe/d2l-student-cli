@@ -301,6 +301,27 @@ def test_loader_accepts_utf8_bom_and_returns_document(tmp_path: Path) -> None:
     assert load_snapshot_document(path)["schema_version"] == 1
 
 
+@pytest.mark.parametrize("nested", [False, True])
+def test_loader_rejects_duplicate_json_keys_without_echo(tmp_path: Path, nested: bool) -> None:
+    payload = json.dumps(snapshot(course_entry()))
+    if nested:
+        payload = payload.replace(
+            '"status": "success"', '"status": "failed", "status": "success"', 1
+        )
+    else:
+        payload = payload.replace(
+            '"schema_version": 1', '"schema_version": 999, "schema_version": 1', 1
+        )
+    path = tmp_path / "private-duplicate.json"
+    path.write_text(payload, encoding="utf-8")
+    with pytest.raises(CompareInputError, match="malformed_json") as caught:
+        load_snapshot_document(path)
+    assert str(path) not in str(caught.value)
+    cli_result = runner.invoke(cli.app, ["snapshot", "inspect", str(path), "--json"])
+    assert cli_result.exit_code == 1 and cli_result.stdout == ""
+    assert "malformed_json" in cli_result.stderr and str(path) not in cli_result.stderr
+
+
 @pytest.mark.parametrize(
     ("payload", "code"),
     [

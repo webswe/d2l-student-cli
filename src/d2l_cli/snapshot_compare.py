@@ -180,9 +180,17 @@ def load_snapshot_document(path: Path) -> dict[str, Any]:
     def reject_constant(_: str) -> Any:
         raise ValueError
 
+    def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError
+            result[key] = value
+        return result
+
     try:
         text = raw.decode("utf-8-sig")
-        document = json.loads(text, parse_constant=reject_constant)
+        document = json.loads(text, parse_constant=reject_constant, object_pairs_hook=unique_keys)
     except UnicodeDecodeError:
         raise CompareInputError("invalid_encoding") from None
     except (ValueError, RecursionError):
