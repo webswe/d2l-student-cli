@@ -188,6 +188,26 @@ def main(argv: list[str] | None = None) -> int:
             "snapshot compare reports the changed due date offline",
             r.returncode == 0 and result.get("summary", {}).get("changed") == 1,
         )
+        r = smoke.run("student", "workspace", str(old), "--json")
+        try:
+            workspace = json.loads(r.stdout)
+        except ValueError:
+            workspace = {}
+        smoke.check(
+            "installed wheel opens snapshot-only offline workspace",
+            r.returncode == 0
+            and workspace.get("kind") == "student_workspace"
+            and workspace.get("board") is None,
+        )
+        r = smoke.run("guide", "getting-started", "--json")
+        try:
+            guide = json.loads(r.stdout)
+        except ValueError:
+            guide = {}
+        smoke.check(
+            "installed wheel prints inert student command guidance",
+            r.returncode == 0 and guide.get("kind") == "student_guided_workflow",
+        )
         r = smoke.run("snapshot", "compare", str(utf16), str(new))
         smoke.check(
             "UTF-16 input is refused with a fixed code",
@@ -285,6 +305,38 @@ def main(argv: list[str] | None = None) -> int:
                     "installed wheel emits a bounded note-free board report",
                     r.returncode == 0
                     and shown.get("kind") == "student_study_board_report"
+                    and "My note" not in r.stdout,
+                )
+                r = smoke.run("study", "plan", str(board3), "--json")
+                try:
+                    plan = json.loads(r.stdout)
+                except ValueError:
+                    plan = {}
+                smoke.check(
+                    "installed wheel plans manual actions without note values",
+                    r.returncode == 0
+                    and plan.get("kind") == "student_study_plan"
+                    and "My note" not in r.stdout,
+                )
+                r = smoke.run(
+                    "student",
+                    "workspace",
+                    str(new),
+                    "--board",
+                    str(board3),
+                    "--previous",
+                    str(old),
+                    "--json",
+                )
+                try:
+                    combined = json.loads(r.stdout)
+                except ValueError:
+                    combined = {}
+                smoke.check(
+                    "installed wheel combines board and history without provider access",
+                    r.returncode == 0
+                    and combined.get("board", {}).get("same_origin_verified") is False
+                    and combined.get("comparison", {}).get("same_origin_verified") is False
                     and "My note" not in r.stdout,
                 )
                 r = smoke.run("study", "reconcile", str(board3), str(new), "--json")

@@ -1,5 +1,9 @@
 # Offline personal study board
 
+`d2l study plan BOARD.json` gives a bounded, read-only view of manual states,
+priorities and personal target dates with notes hidden by default. Add the
+board to a [student workspace](STUDENT_WORKSPACE.md) for academic context.
+
 `d2l study` manages a personal plan from explicitly named saved snapshot files. It never
 authenticates, opens a browser, contacts Brightspace, or writes to Brightspace. A manual
 `done` state means only that **you marked your planning action done**. A saved provider

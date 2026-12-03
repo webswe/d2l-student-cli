@@ -109,6 +109,13 @@ def workflow_json(
     if previous is not None:
         check_order(previous, current)
     review = review_json(current, items_per_course=1)
+    return workflow_from_review(review, previous_supplied=previous is not None)
+
+
+def workflow_from_review(
+    review: dict[str, Any], *, previous_supplied: bool = False
+) -> dict[str, Any]:
+    """Compose readiness from an existing bounded review."""
     readiness: dict[str, dict[str, Any]] = {}
     for source in SOURCES:
         total = review["totals"][source]
@@ -142,7 +149,7 @@ def workflow_json(
     for source in SOURCES:
         if readiness[source]["state"] in {"available", "empty_observation"}:
             actions.append(f"d2l student packet CURRENT.json --source {source}")
-    if previous is not None:
+    if previous_supplied:
         actions.append("d2l student packet CURRENT.json --previous PREVIOUS.json")
         actions.append("d2l snapshot compare PREVIOUS.json CURRENT.json")
     return {
@@ -152,8 +159,8 @@ def workflow_json(
         "snapshot": review["snapshot"],
         "readiness": readiness,
         "historical": {
-            "state": "available" if previous is not None else "previous_required",
-            "same_origin_verified": False if previous is not None else None,
+            "state": "available" if previous_supplied else "previous_required",
+            "same_origin_verified": False if previous_supplied else None,
         },
         "suggested_commands": actions,
         "incomplete_evidence": review["incomplete_evidence"],

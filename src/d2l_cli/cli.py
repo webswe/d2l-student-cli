@@ -229,6 +229,7 @@ from d2l_cli.student_briefing import (
     briefing_json,
     render_briefing,
 )
+from d2l_cli.student_guide import guide_json, render_guide
 from d2l_cli.student_review import (
     DEFAULT_ITEMS as REVIEW_DEFAULT_ITEMS,
 )
@@ -241,6 +242,7 @@ from d2l_cli.student_review import (
     review_json,
 )
 from d2l_cli.student_workflows import packet_json, render_packet, render_workflow, workflow_json
+from d2l_cli.student_workspace import plan_json, render_plan, render_workspace, workspace_json
 from d2l_cli.study_board import (
     BoardError,
     add_action,
@@ -3135,6 +3137,77 @@ def student_workflow(
     )
 
 
+@student_app.command("workspace")
+def student_workspace(
+    current: Annotated[Path, typer.Argument(help="Explicit saved snapshot JSON file.")],
+    board: Annotated[
+        Path | None, typer.Option("--board", help="Explicit personal board JSON file.")
+    ] = None,
+    previous: Annotated[
+        Path | None, typer.Option("--previous", help="Earlier saved snapshot.")
+    ] = None,
+    course_limit: int = typer.Option(20, "--course-limit", help="Courses shown (1-100)."),
+    action_limit: int = typer.Option(20, "--action-limit", help="Personal actions shown (1-200)."),
+    show_grades: bool = typer.Option(
+        False, "--show-grades", help="Show one saved grade value per course."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Emit student_workspace schema v1."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Orient yourself with saved academic evidence and optional manual planning, offline."""
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    if not 1 <= course_limit <= 100 or not 1 <= action_limit <= 200:
+        _usage_error("limits must be within the documented ranges")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        current_doc = load_snapshot_document(current)
+        previous_doc = load_snapshot_document(previous) if previous is not None else None
+        board_doc = load_board(board)[0] if board is not None else None
+        payload = workspace_json(
+            current_doc,
+            board=board_doc,
+            previous=previous_doc,
+            course_limit=course_limit,
+            action_limit=action_limit,
+            show_grades=show_grades,
+        )
+    except (CompareInputError, BoardError, ReviewInputError) as exc:
+        _fail(json_output=json_output, message=f"cannot open workspace ({exc})")
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_workspace(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
+@app.command("guide")
+def student_guide(
+    topic: str = typer.Argument("getting-started", help="Guide topic; see bare guide for topics."),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit student_guided_workflow schema v1."
+    ),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Show safe, inert command sequences for common student tasks."""
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        payload = guide_json(topic)
+    except ValueError:
+        _usage_error("unknown guide topic")
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_guide(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
 def _study_destination(output: Path, input_path: Path | None = None) -> Path:
     if input_path is not None:
         try:
@@ -3316,6 +3389,60 @@ def study_show(
         json.dumps(payload) + "\n"
         if json_output
         else render_study_report(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
+@study_app.command("plan")
+def study_plan(
+    board_path: Annotated[Path, typer.Argument(help="Explicit saved board revision JSON file.")],
+    state: Annotated[str | None, typer.Option("--state", help="Filter manual state.")] = None,
+    priority: Annotated[
+        str | None, typer.Option("--priority", help="Filter manual priority.")
+    ] = None,
+    course_id: Annotated[
+        str | None, typer.Option("--course-id", help="Filter exact course ID.")
+    ] = None,
+    kind: Annotated[str | None, typer.Option("--kind", help="assignment or personal.")] = None,
+    target_from: Annotated[
+        str | None, typer.Option("--target-from", help="Inclusive personal date YYYY-MM-DD.")
+    ] = None,
+    target_to: Annotated[
+        str | None, typer.Option("--target-to", help="Inclusive personal date YYYY-MM-DD.")
+    ] = None,
+    limit: int = typer.Option(50, "--limit", help="Maximum actions shown (1-200)."),
+    show_notes: bool = typer.Option(
+        False, "--show-notes", help="Opt in to personal note contents."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Emit student_study_plan schema v1."),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """View manually tracked progress, priorities and personal target dates, offline."""
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    if not 1 <= limit <= 200:
+        _usage_error("--limit must be between 1 and 200")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        board, _ = load_board(board_path)
+        payload = plan_json(
+            board,
+            state=state,
+            priority=priority,
+            course_id=course_id,
+            kind=kind,
+            target_from=target_from,
+            target_to=target_to,
+            limit=limit,
+            show_notes=show_notes,
+        )
+    except BoardError as exc:
+        _fail(json_output=json_output, message=f"cannot plan board ({exc.code})")
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_plan(payload, markdown=output_format == "markdown"),
         destination=destination,
     )
 

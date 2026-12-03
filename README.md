@@ -1,5 +1,10 @@
 # d2l-student-cli
 
+For one offline view of saved academic evidence and optional manual planning,
+use `d2l student workspace current.json [--board board.json]`. The companion
+`d2l study plan board.json` organizes personal actions; `d2l guide` lists
+safe command sequences. See [Student workspace](docs/STUDENT_WORKSPACE.md).
+
 For a local plan separate from Brightspace records, see
 [offline personal study boards](docs/STUDY_BOARD.md): `d2l study create`, `add`,
 `update`, `batch`, `show`, `find`, `history`, `compare`, `restore`, and read-only
@@ -13,7 +18,7 @@ Corporation or any university. Not a general-purpose Brightspace client —
 scoped narrowly to what one student needs to read their own data.
 
 > **Public beta (source preview).** This repository is a beta of the standalone command-line tool.
-> Stable v0.1.0 has not been released or tagged, and there is no PyPI package or installer: install
+> An annotated v0.1.0 source tag exists, but no GitHub Release, PyPI package or installer has been published: install
 > from source as described below. Windows is the only validated operating system, and Kennesaw State
 > University is the only institution validated against a live deployment; other institutions are not
 > guaranteed to work. Syllabus retrieval (PDF, Word `.docx`, plain text) is covered by offline tests only

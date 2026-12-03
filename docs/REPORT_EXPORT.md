@@ -1,5 +1,9 @@
 # Explicit local report export (`--output`)
 
+`student workspace`, `study plan`, and `guide` also use the exclusive exporter
+for explicitly requested text, Markdown or JSON reports. Their read-only
+inputs and defaults are described in [STUDENT_WORKSPACE.md](STUDENT_WORKSPACE.md).
+
 `d2l study create`, `add`, `update`, `batch`, and `restore` use explicit new
 `.json` destinations for immutable personal board revisions. `study show`,
 `reconcile`, `history`, `compare`, and `find` can export bounded human or JSON
