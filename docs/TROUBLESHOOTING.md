@@ -21,6 +21,12 @@ page contents, cookies or screenshots.
 | A course identifier is rejected | Names and codes are not identifiers. | Use the numeric `id` from `d2l courses list --json`. |
 | A provider-structure or content-type error | The institution's pages differ from what the parser expects. | Confirm the session with `auth status`. These errors fail closed; they are not empty results. Report the error code only. |
 | An empty list is returned successfully | The provider returned no supported records for that scope. | This differs from a retrieval failure. Read the completeness warning or JSON metadata before assuming the list is exhaustive. |
+| `malformed_json` while opening a saved snapshot or board | The named file is not valid UTF-8 JSON. | Recreate the export with `--output` to a new filename; do not paste its contents into a bug report. |
+| `unsupported_schema` or `file_unreadable` | The named file has an unsupported saved format or cannot be read. | Check the file type and explicit filename. Offline commands do not look for nearby files. |
+| `snapshots_not_chronological` | The earlier capture is not strictly older. | Use an older file with `--previous`; capture times are taken from saved files. |
+| `invalid_date_range` in `study plan` | Personal date filter bounds are reversed. | Enter YYYY-MM-DD dates with `--target-from` no later than `--target-to`. |
+| `parent_hash_mismatch` or `revision_order` | Supplied board revisions are not a verified ordered chain. | Supply the exact unedited earlier files in older-to-newer order. |
+| An output file already exists | Report and board exports publish only to a new destination. | Choose a new explicit `--output` filename; existing files are never overwritten. |
 | `syllabus fetch` reports an oversized or unsafe document | Files larger than 8 MiB, or documents failing the structural safety check, are refused. | Download the file from Brightspace in your browser instead. |
 
 If a fixed error persists after a fresh login, the institution's Brightspace deployment probably

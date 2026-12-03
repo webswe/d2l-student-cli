@@ -5,6 +5,13 @@ All notable user-visible changes are recorded here. The project follows the vers
 
 ## Unreleased
 
+- Clarified live versus offline command help and first-use guidance. Corrected
+  guide sequencing so setup and manual login precede capture, and action search
+  uses the board revision that contains the added action. Saved-file errors now
+  include fixed, path-free recovery hints in human output while JSON error
+  behavior remains unchanged. Expanded installed-CLI synthetic acceptance and
+  documented beta readiness boundaries.
+
 - Added one offline student workspace across saved academic evidence, optional
   manual board actions and optional observed snapshot changes; added a bounded
   personal plan with private notes hidden by default and an inert command guide.

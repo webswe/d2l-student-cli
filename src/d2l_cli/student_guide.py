@@ -6,12 +6,15 @@ from typing import Any
 
 _GUIDES: dict[str, tuple[str, ...]] = {
     "getting-started": (
+        "d2l setup",
+        "d2l auth login",
         "d2l snapshot --json --output CURRENT.json",
         "d2l student workspace CURRENT.json",
         "d2l student packet CURRENT.json",
         "d2l study create CURRENT.json --output BOARD-v1.json",
     ),
     "snapshots": (
+        "d2l auth login",
         "d2l snapshot --json --output CURRENT.json",
         "d2l snapshot inspect CURRENT.json",
         "d2l snapshot compare PREVIOUS.json CURRENT.json",
@@ -24,8 +27,8 @@ _GUIDES: dict[str, tuple[str, ...]] = {
     "study-board": (
         "d2l study create CURRENT.json --output BOARD-v1.json",
         "d2l study show BOARD-v1.json --hide-notes",
-        "d2l study find BOARD-v1.json --query TEXT",
         'd2l study add BOARD-v1.json "Review notes" --output BOARD-v2.json',
+        'd2l study find BOARD-v2.json --query "Review notes"',
         "d2l study update BOARD-v2.json --task ACTION-UUID "
         "--state in_progress --output BOARD-v3.json",
         "d2l study plan BOARD-v3.json",
@@ -55,7 +58,8 @@ def guide_json(topic: str = "getting-started") -> dict[str, Any]:
         "command_templates": list(_GUIDES[topic]),
         "notes": [
             "Templates are inert; choose explicit filenames and run each command yourself.",
-            "Snapshot capture uses the existing approved read-only provider command.",
+            "Setup and all saved-file commands are offline; auth login opens a browser, "
+            "and snapshot capture reads Brightspace.",
             "Study board state, priority and target dates are personal planning fields.",
         ],
     }

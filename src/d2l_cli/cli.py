@@ -340,19 +340,19 @@ def _root(
     """Personal, GET-only CLI for your own Brightspace/D2L account."""
 
 
-auth_app = typer.Typer(help="Authentication state.")
+auth_app = typer.Typer(help="Manual browser login and live stored-session verification.")
 app.add_typer(auth_app, name="auth")
 
-courses_app = typer.Typer(help="Course listings.")
+courses_app = typer.Typer(help="Read courses from Brightspace (requires a session).")
 app.add_typer(courses_app, name="courses")
 
-assignments_app = typer.Typer(help="Assignment listings.")
+assignments_app = typer.Typer(help="Read assignments from Brightspace (requires a session).")
 app.add_typer(assignments_app, name="assignments")
 
-grades_app = typer.Typer(help="Visible grade-item listings.")
+grades_app = typer.Typer(help="Read visible grade items from Brightspace (requires a session).")
 app.add_typer(grades_app, name="grades")
 
-announcements_app = typer.Typer(help="Course announcement listings.")
+announcements_app = typer.Typer(help="Read announcements from Brightspace (requires a session).")
 app.add_typer(announcements_app, name="announcements")
 
 syllabus_app = typer.Typer(help="Find and fetch a course syllabus document (read-only).")
@@ -370,7 +370,7 @@ validate_app = typer.Typer(
 )
 app.add_typer(validate_app, name="validate")
 student_app = typer.Typer(
-    help="Student summaries, saved-snapshot packets, and offline workflow planning."
+    help="Live overview/briefing; offline review, packet, workflow and workspace from saved files."
 )
 academic_app = typer.Typer(help="Read-only discovery across existing academic sources.")
 app.add_typer(student_app, name="student")
@@ -379,7 +379,7 @@ study_app = typer.Typer(help="Offline personal study boards and manual planning 
 app.add_typer(study_app, name="study")
 
 snapshot_app = typer.Typer(
-    help="Bounded academic snapshot (default), or offline comparison of two exports.",
+    help="Capture a live read-only snapshot by default; inspect and compare saved files offline.",
     invoke_without_command=True,
 )
 app.add_typer(snapshot_app, name="snapshot")
@@ -777,10 +777,33 @@ def _warn_academic_overview_completeness(result: AcademicOverviewResult) -> None
         )
 
 
-def _fail(*, json_output: bool, message: str) -> NoReturn:
+_OFFLINE_RECOVERY = {
+    "file_unreadable": "Name an existing local file explicitly; nearby files are never searched.",
+    "not_a_regular_file": "Use a regular file, not a directory or symbolic link.",
+    "malformed_json": (
+        "Use a valid UTF-8 JSON export or board; do not paste its contents into a bug report."
+    ),
+    "unsupported_encoding_utf16": (
+        "In PowerShell, save with --output instead of redirecting with >."
+    ),
+    "unsupported_schema": "Use a supported v1 saved file with this version of the CLI.",
+    "snapshots_not_chronological": "Pass a strictly earlier capture with --previous.",
+    "invalid_date_range": (
+        "Use personal YYYY-MM-DD bounds with --target-from no later than --target-to."
+    ),
+    "parent_hash_mismatch": (
+        "Check the exact board revision files; do not edit an earlier revision in place."
+    ),
+    "revision_order": "Supply board revisions from older to newer.",
+}
+
+
+def _fail(*, json_output: bool, message: str, hint_code: str | None = None) -> NoReturn:
     # Errors always go to stderr, whether or not --json was requested, so
     # --json's stdout stays pure JSON (or empty) for a downstream consumer.
     typer.echo(f"error: {message}", err=True)
+    if not json_output and hint_code in _OFFLINE_RECOVERY:
+        typer.echo(f"hint: {_OFFLINE_RECOVERY[hint_code]}", err=True)
     raise typer.Exit(code=1)
 
 
@@ -1206,7 +1229,7 @@ def snapshot_inspect_command(
         )
     except CompareInputError as exc:
         # Fixed codes only: never the path, file contents, or a parser message.
-        _fail(json_output=json_output, message=f"cannot inspect: {exc.code}")
+        _fail(json_output=json_output, message=f"cannot inspect: {exc.code}", hint_code=exc.code)
     except CourseSelectionError as exc:
         _fail(json_output=json_output, message=str(exc))
     if json_output:
@@ -3036,9 +3059,13 @@ def student_review(
             group_by=group_by,
         )
     except CompareInputError as exc:
-        _fail(json_output=json_output, message=f"cannot review snapshot: {exc.code}")
+        _fail(
+            json_output=json_output,
+            message=f"cannot review snapshot: {exc.code}",
+            hint_code=exc.code,
+        )
     except ReviewInputError as exc:
-        _fail(json_output=json_output, message=f"cannot review snapshot: {exc}")
+        _fail(json_output=json_output, message=f"cannot review snapshot: {exc}", hint_code=str(exc))
     if json_output:
         _emit_report(json.dumps(payload) + "\n", destination=destination)
     else:
@@ -3174,7 +3201,7 @@ def student_workspace(
             show_grades=show_grades,
         )
     except (CompareInputError, BoardError, ReviewInputError) as exc:
-        _fail(json_output=json_output, message=f"cannot open workspace ({exc})")
+        _fail(json_output=json_output, message=f"cannot open workspace ({exc})", hint_code=str(exc))
     _emit_report(
         json.dumps(payload) + "\n"
         if json_output
@@ -3192,7 +3219,7 @@ def student_guide(
     output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
     output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
-    """Show safe, inert command sequences for common student tasks."""
+    """Print inert command sequences; running login or snapshot capture uses Brightspace."""
     if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
         _usage_error("--format accepts text or markdown and cannot be combined with --json")
     destination = _preflight_output(output, "json" if json_output else output_format)
@@ -3368,7 +3395,7 @@ def study_show(
     output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
     output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
 ) -> None:
-    """Show a bounded personal study report, offline."""
+    """Show a bounded board report offline; notes are visible unless --hide-notes."""
     if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
         _usage_error("--format accepts text or markdown and cannot be combined with --json")
     destination = _preflight_output(output, "json" if json_output else output_format)
@@ -3438,7 +3465,9 @@ def study_plan(
             show_notes=show_notes,
         )
     except BoardError as exc:
-        _fail(json_output=json_output, message=f"cannot plan board ({exc.code})")
+        _fail(
+            json_output=json_output, message=f"cannot plan board ({exc.code})", hint_code=exc.code
+        )
     _emit_report(
         json.dumps(payload) + "\n"
         if json_output
@@ -3510,7 +3539,11 @@ def study_history(
     try:
         payload = study_history_report(boards, summary=summary)
     except BoardError as exc:
-        _fail(json_output=json_output, message=f"cannot inspect history ({exc.code})")
+        _fail(
+            json_output=json_output,
+            message=f"cannot inspect history ({exc.code})",
+            hint_code=exc.code,
+        )
     _emit_study_revision_report(
         payload, json_output=json_output, output_format=output_format, destination=destination
     )
@@ -3532,7 +3565,11 @@ def study_compare(
         newer, _ = load_board(newer_path)
         payload = compare_study_boards(older, old_hash, newer, limit=limit)
     except BoardError as exc:
-        _fail(json_output=json_output, message=f"cannot compare boards ({exc.code})")
+        _fail(
+            json_output=json_output,
+            message=f"cannot compare boards ({exc.code})",
+            hint_code=exc.code,
+        )
     _emit_study_revision_report(
         payload, json_output=json_output, output_format=output_format, destination=destination
     )
@@ -3619,7 +3656,11 @@ def study_restore(
         earlier, earlier_hash = load_board(earlier_path)
         revised, payload = restore_study_board(current, current_hash, earlier, earlier_hash)
     except BoardError as exc:
-        _fail(json_output=False, message=f"cannot restore study plan ({exc.code})")
+        _fail(
+            json_output=False,
+            message=f"cannot restore study plan ({exc.code})",
+            hint_code=exc.code,
+        )
     _write_board(revised, destination)
     typer.echo(render_study_revision_report(payload), err=True)
 

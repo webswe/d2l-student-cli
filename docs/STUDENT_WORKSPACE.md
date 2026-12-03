@@ -84,8 +84,12 @@ JSON to stdout.
 The first command below reads the user's Brightspace account using the existing
 approved GET-only snapshot path. Subsequent commands use named local files.
 Choose fresh output filenames for every save and board revision.
+First run `d2l setup` for local instructions, then `d2l auth login` and complete
+the browser login yourself. Those two commands do not run as part of the guide.
 
 ```powershell
+d2l setup
+d2l auth login
 d2l snapshot --json --output current.json
 d2l snapshot inspect current.json
 d2l study create current.json --no-import-assignments --output board-v1.json

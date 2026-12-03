@@ -14,6 +14,7 @@ Exit status 0 means every check passed; output names checks only and never print
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import re
@@ -89,11 +90,15 @@ class Smoke:
         self.workdir = workdir
         self.failures: list[str] = []
 
-    def run(self, *args: str) -> subprocess.CompletedProcess[str]:
+    def run(
+        self, *args: str, extra_env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        environment = _env()
+        environment.update(extra_env or {})
         return subprocess.run(  # noqa: S603 - fixed argv for a user-chosen local executable
             [*self.argv_prefix, *args],
             cwd=self.workdir,
-            env=_env(),
+            env=environment,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
@@ -122,11 +127,42 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(prefix="d2l-acceptance-") as raw:
         work = Path(raw)
         smoke = Smoke([str(executable), *options.executable_arg], work)
-        old, new = work / "old.json", work / "new.json"
-        old.write_text(json.dumps(_snapshot("2026-02-01T09:00:00")), encoding="utf-8")
-        newer_snapshot = _snapshot("2026-02-03T09:00:00")
+        old, new, partial = work / "old.json", work / "new.json", work / "partial.json"
+        older_snapshot = _snapshot("2026-02-01T09:00:00")
+        older_course = older_snapshot["courses"][0]
+        older_course["grade_items"] = [
+            {
+                "course_id": "1",
+                "label": "Fictional quiz",
+                "displayed_grade": "PRIVATE GRADE",
+                "displayed_points": "8",
+                "displayed_weight": None,
+            }
+        ]
+        older_course["announcements"] = [
+            {
+                "course_id": "1",
+                "announcement_id": "1",
+                "title": "Fictional update",
+                "body": "PRIVATE ANNOUNCEMENT",
+            }
+        ]
+        old.write_text(json.dumps(older_snapshot), encoding="utf-8")
+        newer_snapshot = copy.deepcopy(older_snapshot)
+        newer_snapshot["courses"][0]["assignments"][0]["due_date"] = "2026-02-03T09:00:00"
         newer_snapshot["generated_at"] = "2026-01-02T00:00:00+00:00"
         new.write_text(json.dumps(newer_snapshot), encoding="utf-8")
+        partial_snapshot = copy.deepcopy(newer_snapshot)
+        partial_snapshot["generated_at"] = "2026-01-03T00:00:00+00:00"
+        partial_snapshot["partial"] = True
+        partial_snapshot["courses"][0]["sources"]["assignments"] = {
+            **_source("failed"),
+            "error_code": "synthetic_read_failure",
+        }
+        partial_snapshot["courses"][0]["assignments"] = []
+        partial.write_text(json.dumps(partial_snapshot), encoding="utf-8")
+        malformed = work / "malformed.json"
+        malformed.write_text("{bad", encoding="utf-8")
         utf16 = work / "utf16.json"
         utf16.write_bytes(json.dumps(_snapshot("x")).encode("utf-16"))
         evidence = work / "evidence.json"
@@ -163,6 +199,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         r = smoke.run("--help")
         smoke.check("--help works", r.returncode == 0 and "diagnostics" in r.stdout)
+        for group in ("auth", "courses", "snapshot", "student", "study", "guide"):
+            help_result = smoke.run(group, "--help")
+            smoke.check(f"{group} help works", help_result.returncode == 0)
         r = smoke.run("setup")
         smoke.check(
             "setup guidance is offline and mentions manual login",
@@ -188,6 +227,28 @@ def main(argv: list[str] | None = None) -> int:
             "snapshot compare reports the changed due date offline",
             r.returncode == 0 and result.get("summary", {}).get("changed") == 1,
         )
+        r = smoke.run("snapshot", "inspect", str(old), "--json")
+        smoke.check(
+            "snapshot inspection is offline and hides private announcement bodies",
+            r.returncode == 0 and "PRIVATE ANNOUNCEMENT" not in r.stdout,
+        )
+        r = smoke.run("student", "review", str(old), "--json")
+        smoke.check(
+            "academic review hides grade values and announcement bodies by default",
+            r.returncode == 0
+            and "PRIVATE GRADE" not in r.stdout
+            and "PRIVATE ANNOUNCEMENT" not in r.stdout,
+        )
+        r = smoke.run("student", "review", str(old), "--show-grades", "--json")
+        smoke.check(
+            "academic review shows grade values only by explicit opt-in",
+            r.returncode == 0 and "PRIVATE GRADE" in r.stdout,
+        )
+        r = smoke.run("student", "workflow", str(partial), "--json")
+        smoke.check(
+            "partial source readiness preserves the failed assignment state",
+            r.returncode == 0 and '"failed"' in r.stdout,
+        )
         r = smoke.run("student", "workspace", str(old), "--json")
         try:
             workspace = json.loads(r.stdout)
@@ -199,6 +260,11 @@ def main(argv: list[str] | None = None) -> int:
             and workspace.get("kind") == "student_workspace"
             and workspace.get("board") is None,
         )
+        r = smoke.run("student", "workspace", str(partial), "--json")
+        smoke.check(
+            "workspace preserves failed source evidence",
+            r.returncode == 0 and '"failed"' in r.stdout,
+        )
         r = smoke.run("guide", "getting-started", "--json")
         try:
             guide = json.loads(r.stdout)
@@ -207,6 +273,39 @@ def main(argv: list[str] | None = None) -> int:
         smoke.check(
             "installed wheel prints inert student command guidance",
             r.returncode == 0 and guide.get("kind") == "student_guided_workflow",
+        )
+        smoke.check(
+            "getting-started guide orders setup and login before capture",
+            guide.get("command_templates", [])[:3]
+            == ["d2l setup", "d2l auth login", "d2l snapshot --json --output CURRENT.json"],
+        )
+        r = smoke.run("guide", "study-board", "--json")
+        study_guide = json.loads(r.stdout) if r.returncode == 0 else {}
+        templates = study_guide.get("command_templates", [])
+        smoke.check(
+            "study guide searches the revision containing the new action",
+            any("study find BOARD-v2.json" in item for item in templates),
+        )
+        r = smoke.run("student", "workspace", str(malformed))
+        smoke.check(
+            "malformed snapshot gets bounded human recovery guidance",
+            r.returncode == 1
+            and "malformed_json" in r.stderr
+            and "hint:" in r.stderr
+            and str(work) not in r.stderr,
+        )
+        r = smoke.run("student", "workspace", str(malformed), "--json")
+        smoke.check(
+            "JSON failure keeps stdout empty and fixed stderr code",
+            r.returncode == 1
+            and not r.stdout
+            and "malformed_json" in r.stderr
+            and "hint:" not in r.stderr,
+        )
+        r = smoke.run("student", "workspace", str(work / "absent.json"))
+        smoke.check(
+            "missing snapshot has no path disclosure",
+            r.returncode == 1 and str(work) not in r.stderr,
         )
         r = smoke.run("snapshot", "compare", str(utf16), str(new))
         smoke.check(
@@ -318,6 +417,28 @@ def main(argv: list[str] | None = None) -> int:
                     and plan.get("kind") == "student_study_plan"
                     and "My note" not in r.stdout,
                 )
+                r = smoke.run("study", "plan", str(board3), "--state", "done", "--json")
+                filtered = json.loads(r.stdout) if r.returncode == 0 else {}
+                smoke.check(
+                    "planning filters manual done state and reports progress",
+                    r.returncode == 0
+                    and filtered.get("matching_actions") == 1
+                    and filtered.get("counts", {}).get("personal_planning_progress_percent")
+                    == 50.0,
+                )
+                r = smoke.run(
+                    "study",
+                    "plan",
+                    str(board3),
+                    "--target-from",
+                    "2027-03-01",
+                    "--target-to",
+                    "2027-02-01",
+                )
+                smoke.check(
+                    "invalid personal date interval has a fixed error and recovery hint",
+                    r.returncode == 1 and "invalid_date_range" in r.stderr and "hint:" in r.stderr,
+                )
                 r = smoke.run(
                     "student",
                     "workspace",
@@ -407,6 +528,30 @@ def main(argv: list[str] | None = None) -> int:
                 smoke.check(
                     "installed wheel restores earlier personal state without overwrite",
                     r.returncode == 0 and board5.is_file() and board4.is_file(),
+                )
+                report_path = study / "workspace.md"
+                report_args = (
+                    "student",
+                    "workspace",
+                    str(new),
+                    "--board",
+                    str(board3),
+                    "--format",
+                    "markdown",
+                    "--output",
+                    str(report_path),
+                )
+                r = smoke.run(*report_args)
+                smoke.check(
+                    "Markdown report publishes exclusively to an explicit destination",
+                    r.returncode == 0
+                    and report_path.is_file()
+                    and "PRIVATE GRADE" not in report_path.read_text(encoding="utf-8"),
+                )
+                r = smoke.run(*report_args)
+                smoke.check(
+                    "report export refuses an existing destination",
+                    r.returncode == 2 and report_path.is_file(),
                 )
         after = sorted(p.name for p in work.iterdir())
         smoke.check("no command created or modified any file", after == before)
