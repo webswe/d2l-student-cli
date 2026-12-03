@@ -486,6 +486,37 @@ valid academic output size is not itself an API guarantee.
 
 ## Compatibility expectations
 
+### Offline study-board revision management
+
+`d2l study history`, `compare`, and `find` add versioned JSON v1 envelopes
+with kinds `student_study_history`, `student_study_comparison`, and
+`student_study_search`. They read only explicitly named local board files.
+Each envelope includes `offline: true`, the board UUID, bounded records,
+and observed/shown/omitted counts where relevant. History sorts by revision
+number and distinguishes verified adjacent SHA-256 links from missing files
+and mismatches. A verified link authenticates neither the author nor the
+institution. Comparison matches action UUIDs and reports manual old/new values,
+saved assignment observation field names, and note changes as booleans only;
+it never emits old or new note values. Search reports exact
+action UUIDs but neither searches nor emits notes or the original query.
+
+`d2l study batch` consumes `student_study_batch_changes` v1 with exactly
+`kind`, `schema_version`, and `operations`. Each operation has a unique
+`op_id`. An `add` has `title`, `priority`, nullable `note`, and nullable
+`target_date`. A `set` has an exact `task_id`, a supported manual `field`,
+and nullable `value` only for note or target date. Operations apply in
+array order; if any fails, no revision is written. The new board remains
+`student_study_board` v1 and its parent hash is the source file's exact SHA-256.
+
+`d2l study restore` emits a human confirmation and writes a new board v1.
+The confirmation's `student_study_restore_report` v1 structure records
+current, earlier-source, and new revision numbers; the board itself records
+only the current file as direct parent. Restoration preserves later actions
+and current provider observations for actions present in the current file.
+The earlier source is not authenticated when intermediate files are missing.
+No existing academic or study-board JSON contract changes.
+
+
 ### Offline student academic review
 
 `d2l student review CURRENT.json --json` emits a new envelope with
