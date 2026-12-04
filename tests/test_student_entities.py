@@ -168,7 +168,7 @@ def test_value_free_entity_history_reuses_comparison_engine() -> None:
     assert result["comparison"]["events"][0]["status"] == "unknown_due_to_incomplete_source"
 
 
-@pytest.mark.parametrize("limit,offset", [(0, 0), (101, 0), (1, -1), (1, 50_001), (True, 0)])
+@pytest.mark.parametrize("limit,offset", [(0, 0), (101, 0), (1, -1), (1, 50_100), (True, 0)])
 def test_pagination_rejects_invalid_values(limit: int, offset: int) -> None:
     with pytest.raises(ValueError, match="invalid_pagination"):
         search_json(snapshot(course()), query="task", limit=limit, offset=offset)

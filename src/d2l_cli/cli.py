@@ -233,6 +233,9 @@ from d2l_cli.student_entities import (
     DEFAULT_PAGE as ENTITY_DEFAULT_PAGE,
 )
 from d2l_cli.student_entities import (
+    MAX_OFFSET as ENTITY_MAX_OFFSET,
+)
+from d2l_cli.student_entities import (
     MAX_PAGE as ENTITY_MAX_PAGE,
 )
 from d2l_cli.student_entities import lookup_json, render_entities
@@ -3316,7 +3319,9 @@ def student_search(
     limit: int = typer.Option(
         ENTITY_DEFAULT_PAGE, "--limit", help=f"Results per page (1-{ENTITY_MAX_PAGE})."
     ),
-    offset: int = typer.Option(0, "--offset", help="Zero-based result offset (0-50000)."),
+    offset: int = typer.Option(
+        0, "--offset", help=f"Zero-based result offset (0-{ENTITY_MAX_OFFSET})."
+    ),
     json_output: bool = typer.Option(
         False, "--json", help="Emit student_academic_entity_search schema v1."
     ),
@@ -3326,7 +3331,7 @@ def student_search(
     """Search all observed course and assignment records in one saved file, offline."""
     if kind not in {"all", "course", "assignment"} or match not in {"exact", "contains"}:
         _usage_error("--kind must be all, course or assignment; --match exact or contains")
-    if not 1 <= limit <= ENTITY_MAX_PAGE or not 0 <= offset <= 50_000:
+    if not 1 <= limit <= ENTITY_MAX_PAGE or not 0 <= offset <= ENTITY_MAX_OFFSET:
         _usage_error("--limit or --offset is out of range")
     if course is not None and (not is_numeric_id(course) or len(course) > 32):
         _usage_error("--course must be an exact numeric saved id")

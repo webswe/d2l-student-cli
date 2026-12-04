@@ -275,6 +275,79 @@ def main() -> int:
             and "file_unreadable" in malformed.stderr
             and "missing.json" not in malformed.stderr,
         )
+        optional = copy.deepcopy(synthetic)
+        optional_entry = optional["courses"][0]
+        optional_entry["sources"]["assignments"].pop("completeness", None)
+        optional_entry["assignments"][0].pop("due_date", None)
+        optional_entry["assignments"][0].pop("submission_status", None)
+        optional_path = Path(directory) / "optional.json"
+        optional_path.write_text(json.dumps(optional), encoding="utf-8")
+        optional_search = smoke.run(
+            "student",
+            "search",
+            str(optional_path),
+            "--query",
+            "task",
+            "--json",
+            extra_env=poison,
+        )
+        optional_lookup = smoke.run(
+            "student",
+            "lookup",
+            str(optional_path),
+            "--course",
+            "101",
+            "--assignment",
+            "1001",
+            "--json",
+            extra_env=poison,
+        )
+        smoke.check(
+            "optional source and assignment fields remain accepted",
+            optional_search.returncode == optional_lookup.returncode == 0
+            and _payload(optional_search.stdout)["source_evidence"][0]["assignments"][
+                "completeness"
+            ]
+            is None
+            and _payload(optional_lookup.stdout)["assignment_source"]["completeness"] is None,
+        )
+        unsupported = copy.deepcopy(optional)
+        unsupported["courses"][0]["assignments"][0]["id"] = "not numeric"
+        unsupported_path = Path(directory) / "unsupported.json"
+        unsupported_path.write_text(json.dumps(unsupported), encoding="utf-8")
+        unsupported_search = smoke.run(
+            "student",
+            "search",
+            str(unsupported_path),
+            "--query",
+            "task",
+            "--json",
+            extra_env=poison,
+        )
+        smoke.check(
+            "unsupported saved identity yields a bounded fixed error",
+            unsupported_search.returncode == 1
+            and not unsupported_search.stdout
+            and "unsupported_assignment_id" in unsupported_search.stderr
+            and "not numeric" not in unsupported_search.stderr,
+        )
+        boundary = smoke.run(
+            "student",
+            "search",
+            new,
+            "--query",
+            "task",
+            "--offset",
+            "50099",
+            "--json",
+            extra_env=poison,
+        )
+        smoke.check(
+            "maximum valid offset returns an empty final page",
+            boundary.returncode == 0
+            and _payload(boundary.stdout).get("returned_count") == 0
+            and _payload(boundary.stdout).get("has_more") is False,
+        )
         if smoke.failures:
             print(f"{len(smoke.failures)} agent entity check(s) failed")
             return 1

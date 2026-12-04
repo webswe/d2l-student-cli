@@ -7,9 +7,16 @@ from typing import Any
 
 from d2l_cli.academic_views import terminal_field
 from d2l_cli.markdown_report import inert_markdown_text
-from d2l_cli.snapshot_compare import compare_snapshots
+from d2l_cli.snapshot_compare import MAX_COURSES, MAX_RECORDS, compare_snapshots
 from d2l_cli.snapshot_history import comparison_events
-from d2l_cli.student_review import ReviewInputError, _instant, _safe, _saved_error_code, check_order
+from d2l_cli.student_review import (
+    _COVERAGE,
+    ReviewInputError,
+    _instant,
+    _safe,
+    _saved_error_code,
+    check_order,
+)
 from d2l_cli.student_situation import _displayed_date
 from d2l_cli.text_search import normalize_search_text, validate_search_text
 
@@ -17,7 +24,7 @@ KIND_SEARCH = "student_academic_entity_search"
 KIND_LOOKUP = "student_academic_assignment_lookup"
 MAX_PAGE = 100
 DEFAULT_PAGE = 20
-MAX_OFFSET = 50_000
+MAX_OFFSET = MAX_RECORDS + MAX_COURSES - 1
 _COMPLETE = "below_page_size_boundary"
 
 
@@ -35,22 +42,24 @@ def _source(entry: dict[str, Any]) -> dict[str, Any]:
     status = state["status"]
     return {
         "status": status,
-        "completeness": _safe(state["completeness"]),
-        "error_code": _saved_error_code(state["error_code"]) if status == "failed" else None,
+        "completeness": state.get("completeness")
+        if status == "success" and state.get("completeness") in _COVERAGE
+        else None,
+        "error_code": _saved_error_code(state.get("error_code")) if status == "failed" else None,
         "observed_count": len(entry["assignments"]) if status == "success" else None,
     }
 
 
 def _assignment(entry: dict[str, Any], row: dict[str, Any], ambiguous: bool) -> dict[str, Any]:
-    status, calendar = _displayed_date(row["due_date"])
+    status, calendar = _displayed_date(row.get("due_date"))
     return {
         "course": _course(entry),
         "id": row["id"],
         "title": _safe(row["name"]),
-        "displayed_due_date": _safe(row["due_date"]),
+        "displayed_due_date": _safe(row.get("due_date")),
         "displayed_calendar_date": calendar,
         "due_date_status": status,
-        "observed_submission_status": _safe(row["submission_status"]),
+        "observed_submission_status": _safe(row.get("submission_status")),
         "identity_ambiguous": ambiguous,
         "academic_completion_verified": False,
     }
@@ -141,6 +150,15 @@ def search_json(
     except ValueError:
         raise ValueError("invalid_search_text") from None
     selected = _selected(document, course_id)
+    if any(not _id(entry["course"]["id"]) for entry in selected):
+        raise ReviewInputError("unsupported_course_id")
+    if kind in {"all", "assignment"} and any(
+        not _id(row["id"])
+        for entry in selected
+        if entry["sources"]["assignments"]["status"] == "success"
+        for row in entry["assignments"]
+    ):
+        raise ReviewInputError("unsupported_assignment_id")
     hits: list[
         tuple[
             tuple[str, str, str, str, int],

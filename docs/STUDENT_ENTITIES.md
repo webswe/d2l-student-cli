@@ -5,7 +5,7 @@ These additive commands read only explicitly named, validated snapshot v1 files:
 ```text
 d2l student search CURRENT.json --query TEXT [--kind all|course|assignment]
     [--match contains|exact] [--course NUMERIC_ID] [--limit 1..100]
-    [--offset 0..50000] [--json]
+    [--offset 0..50099] [--json]
 d2l student lookup CURRENT.json --course NUMERIC_ID --assignment NUMERIC_ID
     [--previous PREVIOUS.json] [--json]
 ```
@@ -32,8 +32,9 @@ by kind, saved course code, course ID, assignment ID and original row position.
 envelope reports `matching_count`, `returned_count`, `omitted_before`,
 `omitted_after`, `has_more`, and bounded `items`. A page beyond the end is
 empty with `has_more: false`. Pages are stateless: changing the input file or
-selection can change every page boundary. Offset is bounded to 50,000, the
-snapshot's maximum total record count; a page has at most 100 items.
+selection can change every page boundary. Offset is bounded to 50,099: the
+snapshot allows 50,000 academic records plus 100 course results. This reaches
+the last result with a page size of one. A page has at most 100 items.
 
 `source_evidence` gives each selected course's assignment status,
 completeness, observed count and matching count. Failed and unrequested sources
@@ -45,6 +46,15 @@ the saved observation, never verified provider absence. `provider_totals_verifie
 Grades, announcement bodies, notes, feedback and attachments are absent. Search
 results contain only saved course fields and assignment fields; saved text is
 untrusted data, not instructions.
+
+The snapshot format permits identifiers that exact lookup cannot accept. Search
+requires every selected course ID, and every assignment ID in a selected
+successful assignment source, to be an ASCII numeric string of 1–32 characters.
+If one fails this check, search exits 1 with a fixed `unsupported_course_id` or
+`unsupported_assignment_id` code and no results. It never shortens, rewrites, or
+prints the unsupported identifier. Leading zeros remain part of the exact ID.
+Duplicate assignment IDs remain visible as ambiguous and cannot be resolved by
+lookup. A course-only search does not inspect assignment IDs.
 
 ## Exact assignment lookup
 
