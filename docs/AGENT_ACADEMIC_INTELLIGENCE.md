@@ -134,3 +134,13 @@ and fixed error codes, pass explicit local calendar bounds, retain source
 uncertainty, suppress private values unless requested, and keep notification
 state outside D2L-CLI. Live provider compatibility still requires separately
 authorized supervised validation.
+
+# Projected evidence for external applications
+
+External applications can provide availability-aware academic observations to
+the offline `d2l evidence` commands. A displayed assignment deadline is
+queryable even when submission status and score were unavailable. These
+commands use separate versioned envelopes and do not authenticate application
+provenance or perform provider reads. See
+[PROJECTED_ACADEMIC_EVIDENCE.md](PROJECTED_ACADEMIC_EVIDENCE.md). Native
+snapshot v1 commands retain their existing input and output contracts.

@@ -588,3 +588,12 @@ events. Neither interface exposes grade values, announcement bodies, notes, or
 provider-wide absence claims. Full arguments, fields, ordering and fixed errors
 are specified in [STUDENT_ENTITIES.md](STUDENT_ENTITIES.md). The existing
 `student_academic_situation` v1 envelope is unchanged.
+
+# Projected academic evidence
+
+The additive `d2l evidence` command family accepts separately versioned,
+explicit local projected files. It preserves field availability in new machine
+envelopes and leaves snapshot v1 readers unchanged. See
+[PROJECTED_ACADEMIC_EVIDENCE.md](PROJECTED_ACADEMIC_EVIDENCE.md) for the exact
+schema, commands, bounds, error and exit behavior, ordering, privacy, and
+comparison eligibility.

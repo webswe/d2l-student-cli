@@ -157,6 +157,12 @@ from d2l_cli.models.discussion import (
 from d2l_cli.models.grade import GradeItem
 from d2l_cli.models.quiz import AttemptListing, Quiz, QuizAttempt, QuizListing
 from d2l_cli.models.syllabus import SyllabusCandidate, SyllabusDocument, SyllabusSearch
+from d2l_cli.projected_evidence import EvidenceError as ProjectedEvidenceError
+from d2l_cli.projected_evidence import load_evidence as load_projected_evidence
+from d2l_cli.projected_queries import compare as compare_projected
+from d2l_cli.projected_queries import lookup as lookup_projected
+from d2l_cli.projected_queries import search as search_projected
+from d2l_cli.projected_queries import situation as situation_projected
 from d2l_cli.providers.brightspace_announcements import BrightspaceAnnouncementProvider
 from d2l_cli.providers.brightspace_assignments import BrightspaceAssignmentProvider
 from d2l_cli.providers.brightspace_calendar import BrightspaceCalendarProvider
@@ -393,6 +399,8 @@ student_app = typer.Typer(
 academic_app = typer.Typer(help="Read-only discovery across existing academic sources.")
 app.add_typer(student_app, name="student")
 app.add_typer(academic_app, name="academic")
+evidence_app = typer.Typer(help="Offline queries over explicit projected academic evidence files.")
+app.add_typer(evidence_app, name="evidence")
 study_app = typer.Typer(help="Offline personal study boards and manual planning actions.")
 app.add_typer(study_app, name="study")
 
@@ -3966,6 +3974,142 @@ def academic_search(
         typer.echo("warning: some reads failed; inspect per-course source status", err=True)
     if search_is_total_failure(outcome):
         raise typer.Exit(code=1)
+
+
+def _emit_evidence_payload(payload: dict[str, Any], output: Path | None) -> None:
+    destination = _preflight_output(output, "json")
+    _emit_report(json.dumps(payload, ensure_ascii=True) + "\n", destination=destination)
+
+
+@evidence_app.command("validate")
+def evidence_validate(
+    current: Annotated[Path, typer.Argument(help="Explicit projected evidence JSON file.")],
+    json_output: bool = typer.Option(False, "--json", help="Emit a versioned JSON envelope."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Validate an explicit projected evidence document without provider access."""
+    try:
+        doc = load_projected_evidence(current)
+    except ProjectedEvidenceError as exc:
+        _fail(json_output=json_output, message=f"cannot validate evidence: {exc.code}")
+    _emit_evidence_payload(
+        {
+            "kind": "projected_academic_validation",
+            "schema_version": 1,
+            "valid": True,
+            "offline": True,
+            "origin_verified": False,
+            "evidence_profile": doc["evidence_profile"],
+            "requested_course_count": len(doc["acquisition"]["requested_course_ids"]),
+            "observed_course_count": len(doc["courses"]),
+            "observed_record_count": sum(
+                len(entry[source])
+                for entry in doc["courses"]
+                for source in ("assignments", "grades", "announcements")
+            ),
+        },
+        output,
+    )
+
+
+@evidence_app.command("situation")
+def evidence_situation(
+    current: Annotated[Path, typer.Argument(help="Explicit projected evidence JSON file.")],
+    course: Annotated[
+        list[str] | None, typer.Option("--course", help="Exact course id; repeatable.")
+    ] = None,
+    due_from: Annotated[str | None, typer.Option("--due-from")] = None,
+    due_to: Annotated[str | None, typer.Option("--due-to")] = None,
+    due_kind: str = typer.Option("any", "--due-kind"),
+    limit: int = typer.Option(20, "--limit", help="Items per source (1-100)."),
+    show_grades: bool = typer.Option(False, "--show-grades"),
+    json_output: bool = typer.Option(False, "--json"),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Summarize saved observations and availability, without completion inference."""
+    try:
+        payload = situation_projected(
+            load_projected_evidence(current),
+            course_ids=tuple(course or ()),
+            due_from=due_from,
+            due_to=due_to,
+            due_kind=due_kind,
+            limit=limit,
+            show_grades=show_grades,
+        )
+    except ProjectedEvidenceError as exc:
+        _fail(json_output=json_output, message=f"cannot assess evidence: {exc.code}")
+    _emit_evidence_payload(payload, output)
+
+
+@evidence_app.command("search")
+def evidence_search(
+    current: Annotated[Path, typer.Argument(help="Explicit projected evidence JSON file.")],
+    query: Annotated[str, typer.Option("--query", help="Course or assignment text or exact id.")],
+    kind: str = typer.Option("all", "--kind", help="all, course or assignment."),
+    match: str = typer.Option("contains", "--match", help="contains or exact."),
+    course: Annotated[str | None, typer.Option("--course", help="Exact course id.")] = None,
+    limit: int = typer.Option(20, "--limit", help="Page size (1-100)."),
+    offset: int = typer.Option(0, "--offset", help="Zero-based offset."),
+    show_grades: bool = typer.Option(False, "--show-grades"),
+    json_output: bool = typer.Option(False, "--json"),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Search all saved course and assignment records before paging."""
+    try:
+        payload = search_projected(
+            load_projected_evidence(current),
+            query=query,
+            kind=kind,
+            strategy=match,
+            course_id=course,
+            limit=limit,
+            offset=offset,
+            show_grades=show_grades,
+        )
+    except ProjectedEvidenceError as exc:
+        _fail(json_output=json_output, message=f"cannot search evidence: {exc.code}")
+    _emit_evidence_payload(payload, output)
+
+
+@evidence_app.command("lookup")
+def evidence_lookup(
+    current: Annotated[Path, typer.Argument(help="Explicit projected evidence JSON file.")],
+    course: Annotated[str, typer.Option("--course", help="Exact course id.")],
+    assignment: Annotated[str, typer.Option("--assignment", help="Exact assignment id.")],
+    show_grades: bool = typer.Option(False, "--show-grades"),
+    json_output: bool = typer.Option(False, "--json"),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Retrieve one unique observed assignment within a saved course."""
+    try:
+        payload = lookup_projected(
+            load_projected_evidence(current),
+            course_id=course,
+            assignment_id=assignment,
+            show_grades=show_grades,
+        )
+    except ProjectedEvidenceError as exc:
+        _fail(json_output=json_output, message=f"cannot look up evidence: {exc.code}")
+    _emit_evidence_payload(payload, output)
+
+
+@evidence_app.command("compare")
+def evidence_compare(
+    previous: Annotated[Path, typer.Argument(help="Earlier projected evidence file.")],
+    current: Annotated[Path, typer.Argument(help="Later projected evidence file.")],
+    limit: int = typer.Option(100, "--limit", help="Maximum events and uncertainty rows (1-200)."),
+    json_output: bool = typer.Option(False, "--json"),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Compare observed assignment fields without exposing provider values."""
+    try:
+        payload = compare_projected(
+            load_projected_evidence(previous), load_projected_evidence(current), limit=limit
+        )
+    except ProjectedEvidenceError as exc:
+        _fail(json_output=json_output, message=f"cannot compare evidence: {exc.code}")
+    _emit_evidence_payload(payload, output)
 
 
 def main() -> None:

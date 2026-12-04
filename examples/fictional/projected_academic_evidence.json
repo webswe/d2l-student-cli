@@ -1,0 +1,185 @@
+{
+  "kind": "projected_academic_evidence",
+  "schema_version": 1,
+  "evidence_profile": {
+    "id": "fictional_projection",
+    "version": 1
+  },
+  "acquisition": {
+    "started_at": "2027-01-01T09:00:00+00:00",
+    "completed_at": "2027-01-01T09:05:00+00:00",
+    "requested_course_ids": [
+      "1",
+      "2"
+    ],
+    "observed_course_ids": [
+      "1",
+      "2"
+    ],
+    "requested_sources": [
+      "assignments",
+      "grades",
+      "announcements"
+    ]
+  },
+  "courses": [
+    {
+      "course": {
+        "id": "1",
+        "code": {
+          "state": "observed_value",
+          "value": "BIO 101"
+        },
+        "name": {
+          "state": "observed_value",
+          "value": "Biology"
+        }
+      },
+      "sources": {
+        "assignments": {
+          "status": "success",
+          "observed_at": "2027-01-01T09:01:00+00:00",
+          "completeness": "potentially_truncated",
+          "observed_count": 3
+        },
+        "grades": {
+          "status": "success",
+          "observed_at": "2027-01-01T09:02:00+00:00",
+          "completeness": "unknown",
+          "observed_count": 1
+        },
+        "announcements": {
+          "status": "failed",
+          "observed_at": "2027-01-01T09:03:00+00:00",
+          "completeness": null,
+          "observed_count": null
+        }
+      },
+      "assignments": [
+        {
+          "course_id": "1",
+          "id": "10",
+          "title": {
+            "state": "observed_value",
+            "value": "First task"
+          },
+          "due_date": {
+            "state": "observed_value",
+            "value": "2027-02-02T23:59:00"
+          },
+          "submission_status": {
+            "state": "unavailable",
+            "value": null
+          },
+          "score": {
+            "state": "unavailable",
+            "value": null
+          }
+        },
+        {
+          "course_id": "1",
+          "id": "11",
+          "title": {
+            "state": "observed_value",
+            "value": "Second task"
+          },
+          "due_date": {
+            "state": "observed_null",
+            "value": null
+          },
+          "submission_status": {
+            "state": "unknown",
+            "value": null
+          },
+          "score": {
+            "state": "unavailable",
+            "value": null
+          }
+        },
+        {
+          "course_id": "1",
+          "id": "12",
+          "title": {
+            "state": "observed_value",
+            "value": "Third task"
+          },
+          "due_date": {
+            "state": "unavailable",
+            "value": null
+          },
+          "submission_status": {
+            "state": "unavailable",
+            "value": null
+          },
+          "score": {
+            "state": "observed_value",
+            "value": "90"
+          }
+        }
+      ],
+      "grades": [
+        {
+          "course_id": "1",
+          "label": {
+            "state": "observed_value",
+            "value": "Exam"
+          },
+          "displayed_grade": {
+            "state": "observed_value",
+            "value": "A"
+          },
+          "displayed_points": {
+            "state": "observed_value",
+            "value": "90/100"
+          }
+        }
+      ],
+      "announcements": []
+    },
+    {
+      "course": {
+        "id": "2",
+        "code": {
+          "state": "observed_value",
+          "value": "HIS 101"
+        },
+        "name": {
+          "state": "observed_value",
+          "value": "History"
+        }
+      },
+      "sources": {
+        "assignments": {
+          "status": "success",
+          "observed_at": "2027-01-01T09:04:00+00:00",
+          "completeness": "complete",
+          "observed_count": 0
+        },
+        "grades": {
+          "status": "not_requested",
+          "observed_at": null,
+          "completeness": null,
+          "observed_count": null
+        },
+        "announcements": {
+          "status": "success",
+          "observed_at": "2027-01-01T09:04:30+00:00",
+          "completeness": "complete",
+          "observed_count": 1
+        }
+      },
+      "assignments": [],
+      "grades": [],
+      "announcements": [
+        {
+          "course_id": "2",
+          "id": "22",
+          "title": {
+            "state": "observed_value",
+            "value": "Welcome"
+          }
+        }
+      ]
+    }
+  ]
+}
