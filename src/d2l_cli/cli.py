@@ -229,6 +229,14 @@ from d2l_cli.student_briefing import (
     briefing_json,
     render_briefing,
 )
+from d2l_cli.student_entities import (
+    DEFAULT_PAGE as ENTITY_DEFAULT_PAGE,
+)
+from d2l_cli.student_entities import (
+    MAX_PAGE as ENTITY_MAX_PAGE,
+)
+from d2l_cli.student_entities import lookup_json, render_entities
+from d2l_cli.student_entities import search_json as entity_search_json
 from d2l_cli.student_guide import guide_json, render_guide
 from d2l_cli.student_review import (
     DEFAULT_ITEMS as REVIEW_DEFAULT_ITEMS,
@@ -3292,6 +3300,105 @@ def student_situation(
         json.dumps(payload) + "\n"
         if json_output
         else render_situation(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
+@student_app.command("search")
+def student_search(
+    current: Annotated[Path, typer.Argument(help="Explicit saved snapshot JSON file.")],
+    query: Annotated[
+        str, typer.Option("--query", help="Course name/code/id or assignment title/id.")
+    ],
+    kind: str = typer.Option("all", "--kind", help="Search all, course or assignment."),
+    match: str = typer.Option("contains", "--match", help="Normalized exact or contains matching."),
+    course: Annotated[str | None, typer.Option("--course", help="Exact saved course id.")] = None,
+    limit: int = typer.Option(
+        ENTITY_DEFAULT_PAGE, "--limit", help=f"Results per page (1-{ENTITY_MAX_PAGE})."
+    ),
+    offset: int = typer.Option(0, "--offset", help="Zero-based result offset (0-50000)."),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit student_academic_entity_search schema v1."
+    ),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Search all observed course and assignment records in one saved file, offline."""
+    if kind not in {"all", "course", "assignment"} or match not in {"exact", "contains"}:
+        _usage_error("--kind must be all, course or assignment; --match exact or contains")
+    if not 1 <= limit <= ENTITY_MAX_PAGE or not 0 <= offset <= 50_000:
+        _usage_error("--limit or --offset is out of range")
+    if course is not None and (not is_numeric_id(course) or len(course) > 32):
+        _usage_error("--course must be an exact numeric saved id")
+    try:
+        validate_search_text(query)
+    except ValueError:
+        _usage_error("--query must be 1-100 printable characters")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        payload = entity_search_json(
+            load_snapshot_document(current),
+            query=query,
+            kind=kind,
+            strategy=match,
+            course_id=course,
+            limit=limit,
+            offset=offset,
+        )
+    except (CompareInputError, ReviewInputError) as exc:
+        code = exc.code if isinstance(exc, CompareInputError) else str(exc)
+        _fail(json_output=json_output, message=f"cannot search snapshot: {code}", hint_code=code)
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_entities(payload, markdown=output_format == "markdown"),
+        destination=destination,
+    )
+
+
+@student_app.command("lookup")
+def student_lookup(
+    current: Annotated[Path, typer.Argument(help="Explicit saved snapshot JSON file.")],
+    course: Annotated[str, typer.Option("--course", help="Exact saved course id.")],
+    assignment: Annotated[
+        str, typer.Option("--assignment", help="Exact course-scoped assignment id.")
+    ],
+    previous: Annotated[
+        Path | None,
+        typer.Option("--previous", help="Earlier saved snapshot for value-free comparison."),
+    ] = None,
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit student_academic_assignment_lookup schema v1."
+    ),
+    output_format: str = typer.Option("text", "--format", help="Human report: text or markdown."),
+    output: Annotated[Path | None, typer.Option("--output", help=_OUTPUT_HELP)] = None,
+) -> None:
+    """Retrieve one exact observed assignment without a provider request."""
+    if (
+        not is_numeric_id(course)
+        or len(course) > 32
+        or not is_numeric_id(assignment)
+        or len(assignment) > 32
+    ):
+        _usage_error("--course and --assignment must be exact numeric saved ids")
+    if output_format not in {"text", "markdown"} or (json_output and output_format != "text"):
+        _usage_error("--format accepts text or markdown and cannot be combined with --json")
+    destination = _preflight_output(output, "json" if json_output else output_format)
+    try:
+        current_doc = load_snapshot_document(current)
+        previous_doc = load_snapshot_document(previous) if previous is not None else None
+        payload = lookup_json(
+            current_doc, course_id=course, assignment_id=assignment, previous=previous_doc
+        )
+    except (CompareInputError, ReviewInputError) as exc:
+        code = exc.code if isinstance(exc, CompareInputError) else str(exc)
+        _fail(json_output=json_output, message=f"cannot look up assignment: {code}", hint_code=code)
+    _emit_report(
+        json.dumps(payload) + "\n"
+        if json_output
+        else render_entities(payload, markdown=output_format == "markdown"),
         destination=destination,
     )
 

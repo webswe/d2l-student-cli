@@ -573,3 +573,18 @@ Completeness fields remain opt-in where documented. New fields are not added
 silently: the exact-key contract tests force a deliberate review first.
 Consumers should still reject unsupported types and enum values cleanly and
 should not infer undocumented semantics from strings or array positions.
+
+### Offline student entity retrieval
+
+`d2l student search CURRENT.json --query TEXT --json` emits
+`student_academic_entity_search` schema v1. `d2l student lookup CURRENT.json
+--course ID --assignment ID --json` emits
+`student_academic_assignment_lookup` schema v1. Both read only explicitly named
+validated snapshots. Search is Unicode-normalized, scans all selected saved
+course and assignment records before bounded pagination, and reports source
+uncertainty and omitted matches. Lookup returns a record only for a unique
+course-scoped assignment ID. Optional `--previous` reuses value-free comparison
+events. Neither interface exposes grade values, announcement bodies, notes, or
+provider-wide absence claims. Full arguments, fields, ordering and fixed errors
+are specified in [STUDENT_ENTITIES.md](STUDENT_ENTITIES.md). The existing
+`student_academic_situation` v1 envelope is unchanged.
