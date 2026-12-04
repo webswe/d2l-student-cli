@@ -1,5 +1,10 @@
 # Offline academic situation for external assistants
 
+For exact offline course and assignment search, pagination beyond a situation
+preview, and course-scoped assignment lookup, see
+[offline entity retrieval](STUDENT_ENTITIES.md). These additive commands do
+not alter the situation schema v1 contract.
+
 `d2l student situation CURRENT.json --json` composes one explicitly named,
 validated snapshot into a bounded `student_academic_situation` schema v1 object.
 It reads no configuration or credentials, opens no browser, makes no provider

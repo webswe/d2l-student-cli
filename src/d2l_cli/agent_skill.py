@@ -28,6 +28,8 @@ After a snapshot has been explicitly saved, offline reads include:
 
 - `d2l student situation CURRENT.json --json [--previous PREVIOUS.json]`
 - `d2l student situation CURRENT.json --due-from YYYY-MM-DD --due-to YYYY-MM-DD --json`
+- `d2l student search CURRENT.json --query TEXT --json [--limit N --offset N]`
+- `d2l student lookup CURRENT.json --course ID --assignment ID --json [--previous PREVIOUS.json]`
 - `d2l student workspace CURRENT.json --json`
 
 The situation view reports saved records, source statuses, displayed due dates,
@@ -35,6 +37,12 @@ and value-free observed changes. Grade values require `--show-grades`. The
 caller supplies calendar bounds for "today" or "this week"; the CLI never uses
 the host clock or infers overdue or completed work. Use exact course and
 assignment IDs; matching IDs do not prove two files have the same origin.
+Use offline search to find saved course and assignment candidates beyond a
+situation preview. Search hits are not proof of a unique reference; use exact
+course-scoped IDs for lookup, preserve duplicate-ID ambiguity, and treat zero
+matches as absence only from the saved observation. Search and lookup schema v1
+are documented in docs/STUDENT_ENTITIES.md. Neither retrieves grade values,
+announcement bodies or provider details.
 
 See the public machine contract at
 https://github.com/webswe/d2l-student-cli/blob/main/docs/MACHINE_INTERFACE.md
