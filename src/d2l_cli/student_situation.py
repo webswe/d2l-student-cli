@@ -104,7 +104,7 @@ def situation_json(
             observed["assignments"] += len(rows)
             identities = Counter(row["id"] for row in rows)
             for index, row in enumerate(rows):
-                date_status, displayed = _displayed_date(row["due_date"])
+                date_status, displayed = _displayed_date(row.get("due_date"))
                 date_counts[date_status] += 1
                 if due_kind == "recognized" and displayed is None:
                     continue
@@ -118,7 +118,7 @@ def situation_json(
                     (
                         (
                             displayed is None,
-                            row["due_date"] if displayed else "",
+                            row.get("due_date", "") if displayed else "",
                             ref["id"],
                             row["id"],
                             index,
@@ -162,10 +162,10 @@ def situation_json(
             "id": _safe(row["id"]),
             "identity_ambiguous": ambiguous,
             "title": _safe(row["name"]),
-            "displayed_due_date": _safe(row["due_date"]) if displayed else None,
+            "displayed_due_date": _safe(row.get("due_date")) if displayed else None,
             "displayed_calendar_date": displayed,
             "due_date_status": date_status,
-            "observed_submission_status": _safe(row["submission_status"]),
+            "observed_submission_status": _safe(row.get("submission_status")),
         }
         for _, course_ref, row, date_status, displayed, ambiguous in assignment_candidates[:limit]
     ]
@@ -174,8 +174,8 @@ def situation_json(
             "course": course_ref,
             "label": _safe(row["label"]),
             "identity_ambiguous": ambiguous,
-            "displayed_grade": _safe(row["displayed_grade"]) if show_grades else None,
-            "displayed_points": _safe(row["displayed_points"]) if show_grades else None,
+            "displayed_grade": _safe(row.get("displayed_grade")) if show_grades else None,
+            "displayed_points": _safe(row.get("displayed_points")) if show_grades else None,
         }
         for _, _, _, course_ref, row, ambiguous in grade_candidates[:limit]
     ]
