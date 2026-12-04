@@ -64,6 +64,9 @@ read has count `0`; failed and unrequested reads have unknown counts. All counts
 are saved observations, not provider totals. `observed_submission_status` is
 display text and never a verified completion or submission judgment. Matching
 course IDs across snapshots do not verify common institutional origin.
+Snapshot v1 also permits omitted nullable record fields. Its nullable outputs
+do not prove whether a field was acquired or unavailable during acquisition;
+external projections needing that distinction are not supported by snapshot v1.
 
 ## JSON contract (schema version 1)
 
