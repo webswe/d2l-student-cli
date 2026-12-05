@@ -92,9 +92,9 @@ def _announcement(row: dict[str, Any], *, ambiguous: bool) -> dict[str, Any]:
 def _selected(doc: dict[str, Any], ids: tuple[str, ...]) -> list[dict[str, Any]]:
     if len(ids) > 20 or len(ids) != len(set(ids)) or any(not _id(cid) for cid in ids):
         raise EvidenceError("invalid_course_selection")
-    observed = {entry["course"]["id"] for entry in doc["courses"]}
-    if set(ids) - observed:
-        raise EvidenceError("course_not_observed")
+    requested = set(doc["acquisition"]["requested_course_ids"])
+    if set(ids) - requested:
+        raise EvidenceError("course_not_requested")
     selected = [e for e in doc["courses"] if not ids or e["course"]["id"] in ids]
     return sorted(
         selected,
@@ -115,6 +115,42 @@ def _meta(doc: dict[str, Any]) -> dict[str, Any]:
 
 def _sources(selected: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{"course_id": e["course"]["id"], "sources": e["sources"]} for e in selected]
+
+
+def _scope(
+    doc: dict[str, Any],
+    selected: list[dict[str, Any]],
+    ids: tuple[str, ...],
+    sources: tuple[str, ...],
+) -> dict[str, Any]:
+    acquisition = doc["acquisition"]
+    requested = set(acquisition["requested_course_ids"])
+    observed = set(acquisition["observed_course_ids"])
+    query = set(ids) if ids else requested
+    missing = sorted(requested - observed)
+    query_missing = sorted(query - observed)
+
+    def incomplete(entries: list[dict[str, Any]], relevant: tuple[str, ...]) -> bool:
+        return any(
+            entry["sources"][source]["status"] != "success"
+            or entry["sources"][source]["completeness"] != "complete"
+            for entry in entries
+            for source in relevant
+        )
+
+    return {
+        "requested_course_ids": sorted(requested),
+        "observed_course_ids": sorted(observed),
+        "missing_requested_course_ids": missing,
+        "selected_course_ids": sorted(query),
+        "selected_observed_course_ids": sorted(query & observed),
+        "selected_missing_course_ids": query_missing,
+        "selected_sources": list(sources),
+        "query_source_incomplete": incomplete(selected, sources),
+        "acquisition_incomplete": bool(missing)
+        or incomplete(doc["courses"], tuple(acquisition["requested_sources"])),
+        "provider_wide_absence_verified": False,
+    }
 
 
 def situation(
@@ -145,7 +181,7 @@ def situation(
     ):
         raise EvidenceError("invalid_date_range")
     selected = _selected(doc, course_ids)
-    candidates: dict[str, list[tuple[tuple[Any, ...], dict[str, Any]]]] = {
+    candidates: dict[str, list[tuple[tuple[Any, ...], dict[str, Any], dict[str, Any], bool]]] = {
         source: [] for source in SOURCES
     }
     date_counts = {
@@ -177,12 +213,13 @@ def situation(
                 duplicates = Counter(row["id"] for row in rows)
             for index, row in enumerate(rows):
                 if source == "assignments":
-                    record = _assignment(
-                        row, ambiguous=duplicates[row["id"]] != 1, show_grades=show_grades
+                    due = row["due_date"]
+                    status, calendar = (
+                        _displayed_date(due["value"])
+                        if due["state"] == "observed_value"
+                        else (due["state"], None)
                     )
-                    status = record["due_date_status"]
                     date_counts[status] += 1
-                    calendar = record["displayed_calendar_date"]
                     if due_kind == "recognized" and calendar is None:
                         continue
                     if due_kind == "unrecognized" and calendar is not None:
@@ -198,18 +235,15 @@ def situation(
                         row["id"],
                         index,
                     )
+                    ambiguous = duplicates[row["id"]] != 1
                 elif source == "grades":
                     label = row["label"]["value"]
-                    record = _grade(
-                        row,
-                        ambiguous=label is None or duplicates[label] != 1,
-                        show_grades=show_grades,
-                    )
+                    ambiguous = label is None or duplicates[label] != 1
                     sort_key = (cid, label or "", index)
                 else:
-                    record = _announcement(row, ambiguous=duplicates[row["id"]] != 1)
+                    ambiguous = duplicates[row["id"]] != 1
                     sort_key = (cid, row["id"], index)
-                candidates[source].append((sort_key, {"course": _course(entry), "record": record}))
+                candidates[source].append((sort_key, entry, row, ambiguous))
     sections: dict[str, Any] = {}
     for source in SOURCES:
         ordered = sorted(candidates[source], key=lambda item: item[0])
@@ -217,8 +251,19 @@ def situation(
             "matching_count": len(ordered),
             "shown_count": min(limit, len(ordered)),
             "omitted_by_limit": max(0, len(ordered) - limit),
-            "items": [item for _, item in ordered[:limit]],
+            "items": [
+                {
+                    "course": _course(entry),
+                    "record": _assignment(row, ambiguous=ambiguous, show_grades=show_grades)
+                    if source == "assignments"
+                    else _grade(row, ambiguous=ambiguous, show_grades=show_grades)
+                    if source == "grades"
+                    else _announcement(row, ambiguous=ambiguous),
+                }
+                for _, entry, row, ambiguous in ordered[:limit]
+            ],
         }
+    scope = _scope(doc, selected, course_ids, tuple(SOURCES))
     return {
         "kind": "projected_academic_situation",
         "schema_version": 1,
@@ -232,14 +277,12 @@ def situation(
             "grade_values_requested": show_grades,
         },
         "sources": _sources(selected),
+        "scope": scope,
         "due_date_counts": date_counts,
         "records": sections,
-        "incomplete_evidence": any(
-            entry["sources"][source]["status"] != "success"
-            or entry["sources"][source]["completeness"] != "complete"
-            for entry in selected
-            for source in SOURCES
-        ),
+        "incomplete_evidence": bool(scope["selected_missing_course_ids"])
+        or scope["query_source_incomplete"]
+        or not scope["selected_course_ids"],
         "date_note": "Displayed calendar dates do not establish overdue or submission status.",
     }
 
@@ -279,31 +322,32 @@ def search(
         value = normalize_search_text(field["value"])
         return value == folded if strategy == "exact" else folded in value
 
-    hits: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+    hits: list[tuple[tuple[Any, ...], dict[str, Any], dict[str, Any] | None, list[str], bool]] = []
     source_evidence = []
+    unavailable_fields = Counter[str]()
     for entry in selected:
         ref = entry["course"]
         cid = ref["id"]
         code = ref["code"]["value"] or ""
         if kind in {"all", "course"}:
+            for name in ("code", "name"):
+                if ref[name]["state"] != "observed_value":
+                    unavailable_fields[name] += 1
             fields = [
                 name
                 for name in ("id", "code", "name")
                 if (cid == query if name == "id" else matches(ref[name]))
             ]
             if fields:
-                hits.append(
-                    (
-                        ("course", code.casefold(), cid, "", 0),
-                        {"kind": "course", "course": _course(entry), "matched_fields": fields},
-                    )
-                )
+                hits.append((("course", code.casefold(), cid, "", 0), entry, None, fields, False))
         if kind in {"all", "assignment"}:
             state = entry["sources"]["assignments"]
             rows = entry["assignments"] if state["status"] == "success" else []
             duplicates = Counter(row["id"] for row in rows)
             matched = 0
             for index, row in enumerate(rows):
+                if row["title"]["state"] != "observed_value":
+                    unavailable_fields["title"] += 1
                 fields = [
                     name
                     for name in ("id", "title")
@@ -314,16 +358,10 @@ def search(
                     hits.append(
                         (
                             ("assignment", code.casefold(), cid, row["id"], index),
-                            {
-                                "kind": "assignment",
-                                "course": _course(entry),
-                                "assignment": _assignment(
-                                    row,
-                                    ambiguous=duplicates[row["id"]] != 1,
-                                    show_grades=show_grades,
-                                ),
-                                "matched_fields": fields,
-                            },
+                            entry,
+                            row,
+                            fields,
+                            duplicates[row["id"]] != 1,
                         )
                     )
             source_evidence.append(
@@ -334,8 +372,26 @@ def search(
                 }
             )
     hits.sort(key=lambda item: item[0])
-    page = [item for _, item in hits[offset : offset + limit]]
+    page = [
+        {
+            "kind": "course" if row is None else "assignment",
+            "course": _course(entry),
+            **(
+                {}
+                if row is None
+                else {"assignment": _assignment(row, ambiguous=ambiguous, show_grades=show_grades)}
+            ),
+            "matched_fields": fields,
+        }
+        for _, entry, row, fields, ambiguous in hits[offset : offset + limit]
+    ]
     total = len(hits)
+    scope = _scope(
+        doc,
+        selected,
+        (course_id,) if course_id is not None else (),
+        ("assignments",) if kind != "course" else (),
+    )
     return {
         "kind": "projected_academic_search",
         "schema_version": 1,
@@ -350,6 +406,8 @@ def search(
             "grade_values_requested": show_grades,
         },
         "source_evidence": source_evidence,
+        "scope": scope,
+        "searchable_field_unavailable_counts": dict(sorted(unavailable_fields.items())),
         "matching_count": total,
         "returned_count": len(page),
         "omitted_before": min(offset, total),
@@ -357,11 +415,10 @@ def search(
         "has_more": offset + len(page) < total,
         "end_of_results": offset + len(page) >= total,
         "items": page,
-        "unknown_evidence": any(
-            e["assignments"]["status"] != "success"
-            or e["assignments"]["completeness"] != "complete"
-            for e in source_evidence
-        ),
+        "unknown_evidence": bool(scope["selected_missing_course_ids"])
+        or scope["query_source_incomplete"]
+        or bool(unavailable_fields)
+        or not scope["selected_course_ids"],
     }
 
 
@@ -383,7 +440,11 @@ def lookup(
         else []
     )
     if entry is None or source is None:
-        status = "unknown_course"
+        status = (
+            "requested_course_not_observed"
+            if course_id in doc["acquisition"]["requested_course_ids"]
+            else "unknown_course"
+        )
     elif source["status"] == "failed":
         status = "failed_source"
     elif source["status"] == "not_requested":
@@ -400,6 +461,17 @@ def lookup(
         "kind": "projected_academic_lookup",
         "schema_version": 1,
         **_meta(doc),
+        "scope": {
+            "requested_course_ids": sorted(doc["acquisition"]["requested_course_ids"]),
+            "observed_course_ids": sorted(doc["acquisition"]["observed_course_ids"]),
+            "missing_requested_course_ids": sorted(
+                set(doc["acquisition"]["requested_course_ids"])
+                - set(doc["acquisition"]["observed_course_ids"])
+            ),
+            "selected_course_id_requested": course_id in doc["acquisition"]["requested_course_ids"],
+            "selected_course_id_observed": entry is not None,
+            "provider_wide_absence_verified": False,
+        },
         "selection": {
             "course_id": course_id,
             "assignment_id": assignment_id,
@@ -435,10 +507,43 @@ def compare(
             reasons.append(key + "_mismatch")
     if _timestamp(old_scope["completed_at"]) >= _timestamp(new_scope["started_at"]):
         reasons.append("acquisition_overlap_or_order")
-    events: list[dict[str, Any]] = []
+    event_groups: dict[str, list[dict[str, Any]]] = {
+        "observed_changes": [],
+        "availability_transitions": [],
+        "continuing_uncertainty": [],
+    }
     uncertainty: list[dict[str, Any]] = []
+    source_evidence: list[dict[str, Any]] = []
+    for cid in sorted(
+        set(old_scope["requested_course_ids"]) | set(new_scope["requested_course_ids"])
+    ):
+        old_entry = next((e for e in previous["courses"] if e["course"]["id"] == cid), None)
+        new_entry = next((e for e in current["courses"] if e["course"]["id"] == cid), None)
+        for source_name in SOURCES:
+            earlier = old_entry["sources"][source_name] if old_entry is not None else None
+            later = new_entry["sources"][source_name] if new_entry is not None else None
+            source_evidence.append(
+                {
+                    "course_id": cid,
+                    "source": source_name,
+                    "field_comparison_supported": source_name == "assignments",
+                    "previous": earlier,
+                    "current": later,
+                    "previous_course_observed": old_entry is not None,
+                    "current_course_observed": new_entry is not None,
+                    "field_comparable": source_name == "assignments"
+                    and earlier is not None
+                    and later is not None
+                    and earlier["status"] == later["status"] == "success",
+                }
+            )
     if not reasons:
         old_courses = {e["course"]["id"]: e for e in previous["courses"]}
+        missing_scope = sorted(
+            set(old_scope["requested_course_ids"]) - set(old_scope["observed_course_ids"])
+        )
+        for cid in missing_scope:
+            uncertainty.append({"course_id": cid, "reason": "requested_course_not_observed"})
         for new in current["courses"]:
             cid = new["course"]["id"]
             old = old_courses[cid]
@@ -453,6 +558,14 @@ def compare(
                             "reason": "source_not_comparable",
                             "previous_status": earlier["status"],
                             "current_status": later["status"],
+                        }
+                    )
+                elif earlier["completeness"] != "complete" or later["completeness"] != "complete":
+                    uncertainty.append(
+                        {
+                            "course_id": cid,
+                            "source": source_name,
+                            "reason": "coverage_not_established",
                         }
                     )
             old_source, new_source = old["sources"]["assignments"], new["sources"]["assignments"]
@@ -499,7 +612,19 @@ def compare(
                     else:
                         status = "observed_value_changed"
                     if status not in {"observed_value_unchanged", "observed_null_unchanged"}:
-                        events.append(
+                        group = (
+                            "observed_changes"
+                            if status
+                            in {
+                                "observed_value_changed",
+                                "observed_value_became_null",
+                                "observed_null_became_value",
+                            }
+                            else "continuing_uncertainty"
+                            if status in {"both_unavailable", "unknown_availability"}
+                            else "availability_transitions"
+                        )
+                        event_groups[group].append(
                             {
                                 "course_id": cid,
                                 "assignment_id": rid,
@@ -515,7 +640,16 @@ def compare(
                                 },
                             }
                         )
-    events.sort(key=lambda e: (e["course_id"], e["assignment_id"], e["field"]))
+    for category_rows in event_groups.values():
+        category_rows.sort(key=lambda e: (e["course_id"], e["assignment_id"], e["field"]))
+    events = [event for category_rows in event_groups.values() for event in category_rows]
+    category_counts = {name: len(category_rows) for name, category_rows in event_groups.items()}
+    remaining = limit
+    category_omissions: dict[str, int] = {}
+    for name, category_rows in event_groups.items():
+        included = min(remaining, len(category_rows))
+        category_omissions[name] = len(category_rows) - included
+        remaining -= included
     return {
         "kind": "projected_academic_comparison",
         "schema_version": 1,
@@ -527,6 +661,11 @@ def compare(
         "previous_acquisition": old_scope,
         "current_acquisition": new_scope,
         "evidence_profile": current["evidence_profile"],
+        "source_evidence": source_evidence,
+        "supported_field_comparison_sources": ["assignments"],
+        "deferred_field_comparison_sources": ["grades", "announcements"],
+        "event_category_counts": category_counts,
+        "event_category_omitted_by_limit": category_omissions,
         "event_count": len(events),
         "events_omitted_by_limit": max(0, len(events) - limit),
         "events": events[:limit],

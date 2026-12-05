@@ -94,6 +94,13 @@ Each source has a separate bounded preview and matching, shown and omitted
 counts. Date filters select recognized displayed calendar dates. Source outcomes
 and field availability are retained. Grade values and assignment scores are
 hidden unless `--show-grades` is given; their availability states remain visible.
+The `scope` object separates requested, observed, missing requested, selected,
+selected observed, and selected missing course IDs. `incomplete_evidence` describes
+the selected query's course and source coverage; `scope.acquisition_incomplete`
+describes the whole acquisition. A scoped successful course can therefore have
+`incomplete_evidence: false` while an unrelated requested course is missing.
+`provider_wide_absence_verified` is always false. `validate` reports the same
+requested, observed, and missing course IDs.
 
 Search uses Unicode compatibility folding and case-insensitive matching for
 observed course code/name and assignment title. Identifier matching is exact.
@@ -101,9 +108,14 @@ It searches all saved records before applying the page. `matching_count`,
 `returned_count`, `omitted_before`, `omitted_after`, `has_more`, and
 `end_of_results` describe that saved result set. Failed or incomplete source
 evidence remains explicit. Search never resolves a duplicate identity.
+`unknown_evidence` applies to the selected query and includes missing selected
+courses, incomplete relevant sources, and unavailable course code/name or
+assignment title fields. `searchable_field_unavailable_counts` counts those
+unsearchable observed fields. Course-only search does not depend on assignment
+source outcomes. The `scope` object still reports acquisition-wide uncertainty.
 
 Lookup distinguishes `unique_observed_match`, `ambiguous_identity`,
-`unknown_course`, `no_matching_record`, `failed_source`, `unrequested_source`,
+`unknown_course`, `requested_course_not_observed`, `no_matching_record`, `failed_source`, `unrequested_source`,
 and `successfully_empty_source`. It returns the record only for a unique match.
 
 Comparison requires equal evidence profile, requested and observed course
@@ -116,6 +128,21 @@ availability transitions, both unavailable, and unknown availability. It
 reports source failures, unrequested sources, duplicate identities, and
 records not observed in both captures as uncertainty. It does not assert
 deletion, provider origin, or unchanged provider values from unavailable data.
+`source_evidence` gives each requested course and source its earlier and later
+status, completeness, observed record count, and observation time, or null if
+the course was not observed. `field_comparison_supported` and
+`field_comparable` distinguish assignment field comparison from deferred grade
+and announcement comparison. Individual assignment fields can be compared when
+both source reads succeeded, even when broader coverage is incomplete.
+Missing requested courses and incomplete coverage remain explicit uncertainty.
+The `events` array prioritizes observed value changes, availability transitions,
+then continuing uncertainty; each category is internally sorted by exact
+course ID, assignment ID, and field. `event_category_counts` and
+`event_category_omitted_by_limit` disclose saturation in each category.
+`uncertainty` has its own limit and omission count. Counts describe observed
+records and application supplied completeness claims, never verified provider
+totals. Course and assignment IDs in comparison metadata can be sensitive;
+external applications must authorize access to that metadata.
 
 The `evidence_profile` is a compatibility key, not proof of common ownership.
 External callers must establish trusted context and provenance before using

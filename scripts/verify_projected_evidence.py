@@ -219,6 +219,118 @@ def main() -> int:
         )
         rc, _, stderr = run("lookup", str(current), "--course", "1", "--assignment", "9" * 33)
         check("oversized identifier rejected", rc == 1 and "invalid_entity_id" in stderr)
+        partial = copy.deepcopy(original)
+        partial["acquisition"]["requested_course_ids"] = ["1", "2", "3"]
+        partial["acquisition"]["observed_course_ids"] = ["1"]
+        partial["courses"] = partial["courses"][:1]
+        part = partial["courses"][0]
+        for source in ("assignments", "grades", "announcements"):
+            part["sources"][source] = {
+                "status": "success",
+                "observed_at": "2027-01-01T09:01:00+00:00",
+                "completeness": "complete",
+                "observed_count": len(part[source]),
+            }
+        part["course"]["code"] = {"state": "unavailable", "value": None}
+        part["course"]["name"] = {"state": "unknown", "value": None}
+        part["assignments"][0]["title"] = {"state": "unavailable", "value": None}
+        partial_path = work / "partial.json"
+        partial_path.write_text(json.dumps(partial), encoding="utf-8")
+        _, scoped, _ = run("situation", str(partial_path), "--course", "1")
+        check(
+            "requested and observed scope exposed",
+            scoped is not None and scoped["scope"]["missing_requested_course_ids"] == ["2", "3"],
+        )
+        check(
+            "query and acquisition uncertainty distinct",
+            scoped is not None
+            and not scoped["incomplete_evidence"]
+            and scoped["scope"]["acquisition_incomplete"],
+        )
+        _, missing, _ = run("situation", str(partial_path), "--course", "2")
+        check(
+            "missing selected course uncertain",
+            missing is not None
+            and missing["incomplete_evidence"]
+            and missing["scope"]["selected_missing_course_ids"] == ["2"],
+        )
+        _, course_search, _ = run(
+            "search", str(partial_path), "--query", "absent", "--kind", "course", "--course", "1"
+        )
+        check(
+            "course searchable availability",
+            course_search is not None
+            and course_search["searchable_field_unavailable_counts"] == {"code": 1, "name": 1},
+        )
+        _, assignment_search, _ = run(
+            "search",
+            str(partial_path),
+            "--query",
+            "absent",
+            "--kind",
+            "assignment",
+            "--course",
+            "1",
+        )
+        check(
+            "assignment searchable availability",
+            assignment_search is not None
+            and assignment_search["searchable_field_unavailable_counts"] == {"title": 1},
+        )
+        many_old = copy.deepcopy(partial)
+        many_old["courses"][0]["assignments"] = [
+            {
+                "course_id": "1",
+                "id": str(i),
+                "title": {"state": "observed_value", "value": "Task"},
+                "due_date": {"state": "observed_value", "value": "2027-02-01"},
+                "submission_status": {"state": "unavailable", "value": None},
+                "score": {"state": "unavailable", "value": None},
+            }
+            for i in range(100, 220)
+        ]
+        many_old["courses"][0]["sources"]["assignments"]["observed_count"] = 120
+        many_new = copy.deepcopy(many_old)
+        many_new["acquisition"].update(
+            started_at="2027-01-02T09:00:00+00:00", completed_at="2027-01-02T09:05:00+00:00"
+        )
+        for state in many_new["courses"][0]["sources"].values():
+            if state["observed_at"]:
+                state["observed_at"] = state["observed_at"].replace("2027-01-01", "2027-01-02")
+        many_new["courses"][0]["assignments"][-1]["due_date"]["value"] = "2027-02-02"
+        many_new["courses"][0]["assignments"][-2]["score"] = {
+            "state": "observed_null",
+            "value": None,
+        }
+        previous.write_text(json.dumps(many_old), encoding="utf-8")
+        current.write_text(json.dumps(many_new), encoding="utf-8")
+        _, prioritized, _ = run("compare", str(previous), str(current))
+        check(
+            "meaningful changes survive continuing uncertainty",
+            prioritized is not None
+            and [e["status"] for e in prioritized["events"][:2]]
+            == ["observed_value_changed", "field_became_available"],
+        )
+        check(
+            "category omissions bounded and explicit",
+            prioritized is not None
+            and prioritized["event_category_omitted_by_limit"]["continuing_uncertainty"] > 0
+            and prioritized["event_category_omitted_by_limit"]["observed_changes"] == 0,
+        )
+        check(
+            "comparison source coverage explicit",
+            prioritized is not None
+            and any(
+                e["source"] == "assignments"
+                and e["previous"]["observed_count"] == 120
+                and e["field_comparable"]
+                for e in prioritized["source_evidence"]
+            ),
+        )
+        check(
+            "comparison remains value free",
+            prioritized is not None and "2027-02-02" not in json.dumps(prioritized),
+        )
         check("offline null-keyring boundary", len(smoke.failures) == 0)
     print(f"{count} projected evidence acceptance checks; {len(failures)} failed")
     return 0 if not failures else 1

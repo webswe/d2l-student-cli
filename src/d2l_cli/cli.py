@@ -4002,6 +4002,12 @@ def evidence_validate(
             "evidence_profile": doc["evidence_profile"],
             "requested_course_count": len(doc["acquisition"]["requested_course_ids"]),
             "observed_course_count": len(doc["courses"]),
+            "requested_course_ids": sorted(doc["acquisition"]["requested_course_ids"]),
+            "observed_course_ids": sorted(doc["acquisition"]["observed_course_ids"]),
+            "missing_requested_course_ids": sorted(
+                set(doc["acquisition"]["requested_course_ids"])
+                - set(doc["acquisition"]["observed_course_ids"])
+            ),
             "observed_record_count": sum(
                 len(entry[source])
                 for entry in doc["courses"]

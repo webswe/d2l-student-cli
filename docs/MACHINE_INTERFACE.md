@@ -10,6 +10,18 @@ The additive offline `student_academic_situation` schema v1 envelope is
 specified in [agent academic intelligence](AGENT_ACADEMIC_INTELLIGENCE.md).
 It composes explicit saved snapshots, displayed-date filters, source statuses
 and optional value-free change events. Existing contracts remain unchanged.
+Projected evidence query envelopes expose requested, observed, missing, and
+selected course scope. Query-level uncertainty is separate from acquisition-wide
+uncertainty; zero saved matches never verify provider-wide absence. Search also
+counts unavailable searchable fields. Comparison prioritizes observed changes,
+availability transitions, and continuing uncertainty with category counts and
+omissions. Per-course source evidence carries status, completeness, observed
+count, and observation time for each capture. Assignment field comparison is
+supported; grade and announcement field comparison is deferred. Completeness
+and provenance are supplied by the application, not independently verified.
+Comparison metadata includes exact course and assignment IDs and requires
+external authorization even though event values are omitted. See
+[PROJECTED_ACADEMIC_EVIDENCE.md](PROJECTED_ACADEMIC_EVIDENCE.md).
 
 The additive `student_workspace`, `student_study_plan`, and
 `student_guided_workflow` schema v1 envelopes are specified in
