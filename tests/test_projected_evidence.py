@@ -375,10 +375,21 @@ def test_missing_requested_scope_and_searchable_availability(tmp_path: Path) -> 
     )
     course = search(validated, query="nothing", kind="course", course_id="1")
     assert course["unknown_evidence"] is True
-    assert course["searchable_field_unavailable_counts"] == {"code": 1, "name": 1}
+    assert course["searchable_field_not_observed_counts"] == {"code": 1, "name": 1}
+    assert course["searchable_field_availability_counts"] == {
+        "code": {"unavailable": 1},
+        "name": {"unknown": 1},
+    }
     assert course["scope"]["query_source_incomplete"] is False
+    assert (
+        course["scope"]["acquisition_sources"][0]["sources"]["assignments"]["observed_count"] == 3
+    )
     assignment = search(validated, query="nothing", kind="assignment", course_id="1")
-    assert assignment["searchable_field_unavailable_counts"] == {"title": 1}
+    assert assignment["searchable_field_not_observed_counts"] == {"title": 1}
+    assert assignment["searchable_field_availability_counts"]["title"] == {
+        "observed_value": 2,
+        "unavailable": 1,
+    }
     assert search(validated, query="nothing", kind="course", course_id="2")["unknown_evidence"]
     for command in (
         ["situation", str(path), "--course", "1"],

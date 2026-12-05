@@ -146,6 +146,7 @@ def _scope(
         "selected_observed_course_ids": sorted(query & observed),
         "selected_missing_course_ids": query_missing,
         "selected_sources": list(sources),
+        "acquisition_sources": _sources(doc["courses"]),
         "query_source_incomplete": incomplete(selected, sources),
         "acquisition_incomplete": bool(missing)
         or incomplete(doc["courses"], tuple(acquisition["requested_sources"])),
@@ -325,12 +326,16 @@ def search(
     hits: list[tuple[tuple[Any, ...], dict[str, Any], dict[str, Any] | None, list[str], bool]] = []
     source_evidence = []
     unavailable_fields = Counter[str]()
+    field_states: dict[str, Counter[str]] = {
+        name: Counter[str]() for name in ("code", "name", "title")
+    }
     for entry in selected:
         ref = entry["course"]
         cid = ref["id"]
         code = ref["code"]["value"] or ""
         if kind in {"all", "course"}:
             for name in ("code", "name"):
+                field_states[name][ref[name]["state"]] += 1
                 if ref[name]["state"] != "observed_value":
                     unavailable_fields[name] += 1
             fields = [
@@ -346,6 +351,7 @@ def search(
             duplicates = Counter(row["id"] for row in rows)
             matched = 0
             for index, row in enumerate(rows):
+                field_states["title"][row["title"]["state"]] += 1
                 if row["title"]["state"] != "observed_value":
                     unavailable_fields["title"] += 1
                 fields = [
@@ -407,7 +413,10 @@ def search(
         },
         "source_evidence": source_evidence,
         "scope": scope,
-        "searchable_field_unavailable_counts": dict(sorted(unavailable_fields.items())),
+        "searchable_field_not_observed_counts": dict(sorted(unavailable_fields.items())),
+        "searchable_field_availability_counts": {
+            name: dict(sorted(states.items())) for name, states in field_states.items() if states
+        },
         "matching_count": total,
         "returned_count": len(page),
         "omitted_before": min(offset, total),

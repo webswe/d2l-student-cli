@@ -260,7 +260,21 @@ def main() -> int:
         check(
             "course searchable availability",
             course_search is not None
-            and course_search["searchable_field_unavailable_counts"] == {"code": 1, "name": 1},
+            and course_search["searchable_field_not_observed_counts"] == {"code": 1, "name": 1},
+        )
+        check(
+            "searchable states stay distinct",
+            course_search is not None
+            and course_search["searchable_field_availability_counts"]
+            == {"code": {"unavailable": 1}, "name": {"unknown": 1}},
+        )
+        check(
+            "acquisition source coverage retained",
+            course_search is not None
+            and course_search["scope"]["acquisition_sources"][0]["sources"]["assignments"][
+                "observed_count"
+            ]
+            == 3,
         )
         _, assignment_search, _ = run(
             "search",
@@ -275,7 +289,7 @@ def main() -> int:
         check(
             "assignment searchable availability",
             assignment_search is not None
-            and assignment_search["searchable_field_unavailable_counts"] == {"title": 1},
+            and assignment_search["searchable_field_not_observed_counts"] == {"title": 1},
         )
         many_old = copy.deepcopy(partial)
         many_old["courses"][0]["assignments"] = [

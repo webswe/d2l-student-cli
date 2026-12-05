@@ -99,8 +99,10 @@ selected observed, and selected missing course IDs. `incomplete_evidence` descri
 the selected query's course and source coverage; `scope.acquisition_incomplete`
 describes the whole acquisition. A scoped successful course can therefore have
 `incomplete_evidence: false` while an unrelated requested course is missing.
-`provider_wide_absence_verified` is always false. `validate` reports the same
-requested, observed, and missing course IDs.
+`provider_wide_absence_verified` is always false. `scope.acquisition_sources`
+retains bounded per-course source outcomes even when a query selects one course
+or only course identity fields. `validate` reports the same requested,
+observed, and missing course IDs.
 
 Search uses Unicode compatibility folding and case-insensitive matching for
 observed course code/name and assignment title. Identifier matching is exact.
@@ -110,8 +112,10 @@ It searches all saved records before applying the page. `matching_count`,
 evidence remains explicit. Search never resolves a duplicate identity.
 `unknown_evidence` applies to the selected query and includes missing selected
 courses, incomplete relevant sources, and unavailable course code/name or
-assignment title fields. `searchable_field_unavailable_counts` counts those
-unsearchable observed fields. Course-only search does not depend on assignment
+assignment title fields. `searchable_field_not_observed_counts` counts fields
+without an observed value, while `searchable_field_availability_counts`
+separately counts each actual state per searchable field. Course-only search
+does not depend on assignment
 source outcomes. The `scope` object still reports acquisition-wide uncertainty.
 
 Lookup distinguishes `unique_observed_match`, `ambiguous_identity`,
