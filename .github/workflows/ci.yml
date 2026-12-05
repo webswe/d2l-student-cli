@@ -96,6 +96,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "fictional demo acceptance failed" }
           uv run --no-project python scripts/verify_agent_situation.py --executable wheel-env\Scripts\d2l.exe --demo-dir examples\fictional
           if ($LASTEXITCODE -ne 0) { throw "agent situation acceptance failed" }
+          uv run --no-project python scripts/verify_projected_evidence.py --executable wheel-env\Scripts\d2l.exe --demo-dir examples\fictional
+          if ($LASTEXITCODE -ne 0) { throw "projected evidence acceptance failed" }
           $global:LASTEXITCODE = 0
 
   advisories:

@@ -10,6 +10,19 @@ The additive offline `student_academic_situation` schema v1 envelope is
 specified in [agent academic intelligence](AGENT_ACADEMIC_INTELLIGENCE.md).
 It composes explicit saved snapshots, displayed-date filters, source statuses
 and optional value-free change events. Existing contracts remain unchanged.
+Projected evidence query envelopes expose requested, observed, missing, and
+selected course scope. Query-level uncertainty is separate from acquisition-wide
+uncertainty; zero saved matches never verify provider-wide absence. Search also
+counts searchable fields by availability state, including observed null, unavailable,
+and unknown. Comparison prioritizes observed changes,
+availability transitions, and continuing uncertainty with category counts and
+omissions. Per-course source evidence carries status, completeness, observed
+count, and observation time for each capture. Assignment field comparison is
+supported; grade and announcement field comparison is deferred. Completeness
+and provenance are supplied by the application, not independently verified.
+Comparison metadata includes exact course and assignment IDs and requires
+external authorization even though event values are omitted. See
+[PROJECTED_ACADEMIC_EVIDENCE.md](PROJECTED_ACADEMIC_EVIDENCE.md).
 
 The additive `student_workspace`, `student_study_plan`, and
 `student_guided_workflow` schema v1 envelopes are specified in
@@ -588,3 +601,12 @@ events. Neither interface exposes grade values, announcement bodies, notes, or
 provider-wide absence claims. Full arguments, fields, ordering and fixed errors
 are specified in [STUDENT_ENTITIES.md](STUDENT_ENTITIES.md). The existing
 `student_academic_situation` v1 envelope is unchanged.
+
+# Projected academic evidence
+
+The additive `d2l evidence` command family accepts separately versioned,
+explicit local projected files. It preserves field availability in new machine
+envelopes and leaves snapshot v1 readers unchanged. See
+[PROJECTED_ACADEMIC_EVIDENCE.md](PROJECTED_ACADEMIC_EVIDENCE.md) for the exact
+schema, commands, bounds, error and exit behavior, ordering, privacy, and
+comparison eligibility.
